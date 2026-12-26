@@ -1,6 +1,6 @@
 {
-  "name": "m9xvii music",
-  "short_name": "m9xvii",
+  "name": "lume",
+  "short_name": "lume",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "portrait",
