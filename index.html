@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#131316">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="m9xvii">
+<title>m9xvii music</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.7/jsmediatags.min.js" defer></script>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span class="brand-text">m9xvii</span>
+    </div>
+    <label class="fab" aria-label="Импорт">
+      <input type="file" id="fileInput" class="file-input" multiple>
+      <span class="fab-icon">+</span>
+    </label>
+  </header>
+
+  <main id="library" class="library"></main>
+
+  <div id="miniPlayer" class="mini hidden">
+    <div class="mini-cover-wrap">
+      <img id="miniCover" class="mini-cover" alt="">
+    </div>
+    <div class="mini-info">
+      <div id="miniTitle" class="mini-title"></div>
+      <div id="miniArtist" class="mini-artist"></div>
+    </div>
+    <button class="mini-btn" id="miniPlay" aria-label="Play">▶</button>
+    <button class="mini-btn" id="miniNext" aria-label="Next">⏭</button>
+  </div>
+
+  <section id="fullPlayer" class="full">
+    <div class="full-bg" id="fullBg"></div>
+    <div class="full-bg-blur" id="fullBgBlur"></div>
+    <div class="sheet-handle"></div>
+    <header class="full-top">
+      <button class="icon-btn" id="closeFull" aria-label="Close">⌄</button>
+      <div class="full-label">Сейчас играет</div>
+      <button class="icon-btn" id="lyricsToggle" aria-label="Lyrics">Aa</button>
+    </header>
+    <div class="full-body">
+      <div class="cover-wrap">
+        <img id="fullCover" class="full-cover" alt="">
+        <canvas id="viz" class="viz"></canvas>
+      </div>
+      <div class="full-meta">
+        <div id="fullTitle" class="full-title"></div>
+        <div id="fullArtist" class="full-artist"></div>
+      </div>
+      <div class="seek-row">
+        <div id="seekBar" class="seek">
+          <div id="seekFill" class="seek-fill"></div>
+          <div id="seekThumb" class="seek-thumb"></div>
+        </div>
+        <div class="seek-times"><span id="curTime">0:00</span><span id="durTime">0:00</span></div>
+      </div>
+      <div class="controls">
+        <button class="ctrl-btn" id="shuffleBtn" aria-label="Shuffle">⇄</button>
+        <button class="ctrl-btn" id="prevBtn" aria-label="Prev">⏮</button>
+        <button class="play-btn" id="playBtn" aria-label="Play">▶</button>
+        <button class="ctrl-btn" id="nextBtn" aria-label="Next">⏭</button>
+        <button class="ctrl-btn" id="repeatBtn" aria-label="Repeat">↻</button>
+      </div>
+    </div>
+    <div id="lyricsView" class="lyrics"></div>
+  </section>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
