@@ -1,9 +1,5 @@
-const CACHE = 'lume-music-v13';
-const ASSETS = [
-  './', './index.html', './style.css', './app.js',
-  './manifest.webmanifest', './icon.svg',
-  './icon-180.png', './icon-192.png', './icon-512.png'
-];
+const CACHE = 'lume-music-v20';
+const ASSETS = ['./', './index.html', './style.css', './app.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS).catch(() => {})));
