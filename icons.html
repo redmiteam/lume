@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>lume icons</title>
+<style>
+body{background:#141218;color:#e6e0e9;font-family:-apple-system,system-ui,sans-serif;padding:24px;display:flex;flex-direction:column;gap:16px;align-items:center;min-height:100vh}
+img{width:180px;height:180px;border-radius:40px;box-shadow:0 8px 24px rgba(0,0,0,.5);background:#1a0b2e}
+button{padding:14px 18px;border-radius:16px;background:#d0bcff;color:#381e72;font-weight:700;border:0;font-size:15px;width:100%}
+p{font-size:13px;color:#cac4d0;text-align:center;max-width:340px}
+</style>
+</head>
+<body>
+<h1 style="font-size:20px;margin:0">lume icons</h1>
+<img id="prev" alt="icon">
+<div style="display:flex;flex-direction:column;gap:10px;width:100%;max-width:320px">
+<button data-size="180">Скачать icon-180.png</button>
+<button data-size="192">Скачать icon-192.png</button>
+<button data-size="512">Скачать icon-512.png</button>
+</div>
+<p>Если кнопка не сохраняет — зажми картинку и «Сохранить в Фото», потом переименуй. Файлы клади в корень репозитория рядом с index.html.</p>
+<script>
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="116" fill="#1a0b2e"/>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b4dff"/><stop offset="1" stop-color="#c58bff"/></linearGradient></defs>
+<path d="M156 118c0-30 32-48 58-33l216 125c26 15 26 49 0 64L214 399c-26 15-58-3-58-33V118z" fill="url(#g)"/>
+<path d="M320 130c10 80 30 100 110 110-80 10-100 30-110 110-10-80-30-100-110-110 80-10 100-30 110-110z" fill="#f6efff"/>
+</svg>`;
+const img = new Image();
+const blob = new Blob([svg], { type: 'image/svg+xml' });
+img.onload = () => {
+  const prev = document.getElementById('prev');
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  c.getContext('2d').drawImage(img, 0, 0, 512, 512);
+  prev.src = c.toDataURL('image/png');
+};
+img.src = URL.createObjectURL(blob);
+
+document.querySelectorAll('button[data-size]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const size = +btn.dataset.size;
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    c.getContext('2d').drawImage(img, 0, 0, size, size);
+    c.toBlob(b => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(b);
+      a.download = `icon-${size}.png`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    }, 'image/png');
+  });
+});
+</script>
+</body>
+</html>

@@ -1,10 +1,13 @@
 'use strict';
 
 const $ = (s) => document.querySelector(s);
-const audioA = new Audio(); audioA.preload = 'metadata'; audioA.crossOrigin = 'anonymous';
-const audioB = new Audio(); audioB.preload = 'metadata'; audioB.crossOrigin = 'anonymous';
+const audioA = new Audio(); audioA.preload = 'metadata';
+const audioB = new Audio(); audioB.preload = 'metadata';
+const onlineAudio = new Audio(); onlineAudio.preload = 'metadata';
+
 let activeAudio = audioA;
-let inactiveAudio = audioB;
+let activeLocal = audioA;
+let inactiveLocal = audioB;
 
 const IC = {
   play: '<svg class="ic" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
@@ -44,6 +47,7 @@ const dbClear = () => new Promise(r => { const q = store('readwrite').clear(); q
 const fmt = (s) => { if (!isFinite(s) || s < 0) s = 0; return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : (Date.now() + Math.random()).toString(36);
+const withTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
 
 function parseName(fn) {
   let b = fn.replace(/\.[^.]+$/, '').replace(/_/g, ' ').trim();
@@ -63,12 +67,34 @@ const probeDuration = (url) => new Promise(res => {
   a.addEventListener('error', () => res(0), { once: true });
 });
 
-async function colorFrom(src) {
+async function fetchBlob(src) {
   try {
-    const res = await fetch(src, { mode: 'cors' });
-    const blob = await res.blob();
+    const r = await fetch(src, { mode: 'cors' });
+    if (r.ok) return await r.blob();
+  } catch {}
+  const proxies = [
+    'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(src),
+    'https://corsproxy.io/?url=' + encodeURIComponent(src),
+    'https://api.allorigins.win/raw?url=' + encodeURIComponent(src)
+  ];
+  for (const p of proxies) {
+    try {
+      const r = await fetch(p);
+      if (r.ok) return await r.blob();
+    } catch {}
+  }
+  return null;
+}
+
+async function colorFrom(src) {
+  if (!src) return null;
+  try {
+    const blob = await fetchBlob(src);
+    if (!blob) return null;
     const url = URL.createObjectURL(blob);
-    const img = new Image(); img.src = url; await img.decode();
+    const img = new Image();
+    img.src = url;
+    await img.decode();
     const c = document.createElement('canvas'); c.width = c.height = 24;
     const x = c.getContext('2d'); x.drawImage(img, 0, 0, 24, 24);
     const d = x.getImageData(0, 0, 24, 24).data;
@@ -147,7 +173,7 @@ function setEqBand(i, v) { state.settings.eqBands[i] = v; if (eqFilters[i]) eqFi
 
 function applySpeed() {
   const preserve = !state.settings.pitchWithSpeed;
-  [audioA, audioB].forEach(a => {
+  [audioA, audioB, onlineAudio].forEach(a => {
     a.playbackRate = state.settings.speed;
     a.preservesPitch = preserve;
     a.webkitPreservesPitch = preserve;
@@ -156,29 +182,48 @@ function applySpeed() {
 
 function switchTrack(track) {
   if (!track) return;
+  const old = activeAudio;
+
+  if (track.online) {
+    try { old.pause(); } catch {}
+    onlineAudio.src = track.url;
+    onlineAudio.volume = 1;
+    activeAudio = onlineAudio;
+    applySpeed();
+    onlineAudio.play().catch(() => {});
+    state.playing = true;
+    return;
+  }
+
   ensureAudioGraph();
   const cf = state.settings.crossfade || 0;
-  const old = activeAudio;
-  const next = inactiveAudio;
+  const oldLocal = activeLocal;
+  const next = inactiveLocal;
   next.src = track.url;
   next.volume = 1;
   applySpeed();
+
   if (audioReady) {
-    const oldGain = activeAudio === audioA ? gainA : gainB;
+    const oldGain = oldLocal === audioA ? gainA : gainB;
     const newGain = next === audioA ? gainA : gainB;
     newGain.gain.cancelScheduledValues(audioCtx.currentTime);
     oldGain.gain.cancelScheduledValues(audioCtx.currentTime);
-    if (cf > 0 && !old.paused) {
+    if (cf > 0 && old === oldLocal && !old.paused) {
       newGain.gain.setValueAtTime(0, audioCtx.currentTime);
       newGain.gain.linearRampToValueAtTime(1, audioCtx.currentTime + cf);
       oldGain.gain.setValueAtTime(1, audioCtx.currentTime);
       oldGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + cf);
       setTimeout(() => { try { old.pause(); } catch {} }, cf * 1000 + 60);
     } else {
-      oldGain.gain.value = 1; newGain.gain.value = 1; old.pause();
+      newGain.gain.value = 1;
+      oldGain.gain.value = 1;
+      try { old.pause(); } catch {}
     }
-  } else { old.pause(); }
-  activeAudio = next; inactiveAudio = old;
+  } else { try { old.pause(); } catch {} }
+
+  activeLocal = next;
+  inactiveLocal = oldLocal;
+  activeAudio = next;
   next.play().catch(() => {});
   state.playing = true;
   applySpeed();
@@ -208,8 +253,48 @@ async function fetchJSON(url, opts) {
 async function fetchJSONProxy(url) {
   const direct = await fetchJSON(url);
   if (direct) return direct;
-  const proxied = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(url);
-  return await fetchJSON(proxied);
+  const targets = [
+    'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(url),
+    'https://corsproxy.io/?url=' + encodeURIComponent(url),
+    'https://api.allorigins.win/raw?url=' + encodeURIComponent(url)
+  ];
+  for (const u of targets) {
+    const res = await fetchJSON(u);
+    if (res) return res;
+  }
+  return null;
+}
+
+function jsonp(url, timeout = 7000) {
+  return new Promise(resolve => {
+    const cb = '__jp_' + Math.random().toString(36).slice(2);
+    const s = document.createElement('script');
+    let done = false;
+    let t = null;
+    const finish = (val) => {
+      if (done) return;
+      done = true;
+      if (t) clearTimeout(t);
+      try { delete window[cb]; } catch {}
+      s.remove();
+      resolve(val);
+    };
+    t = setTimeout(() => finish(null), timeout);
+    window[cb] = (data) => finish(data);
+    s.onerror = () => finish(null);
+    s.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + cb;
+    document.body.appendChild(s);
+  });
+}
+
+async function itunesSearch(q) {
+  const data = await jsonp(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=12`);
+  return data?.results || [];
+}
+
+async function deezerSearch(q) {
+  const data = await fetchJSONProxy(`https://api.deezer.com/search?q=${encodeURIComponent(q)}&limit=10`);
+  return data?.data || [];
 }
 
 async function lyricsLRCLIB(track) {
@@ -381,12 +466,12 @@ function updateNowPlaying() {
   const mp = $('#miniPlayer'); if (mp) mp.classList.remove('hidden');
   const cover = t.cover || '';
   const set = (id, prop, val) => { const el = $(id); if (el) el[prop] = val; };
-  set('#miniCover', 'src', cover);
-  const mc = $('#miniCover'); if (mc) mc.style.background = t.color || '#333';
+  const mc = $('#miniCover');
+  if (mc) { if (cover) mc.src = cover; else mc.removeAttribute('src'); mc.style.background = t.color || '#333'; }
   set('#miniTitle', 'textContent', t.name);
   set('#miniArtist', 'textContent', t.artists || '—');
-  set('#fullCover', 'src', cover);
-  const fc = $('#fullCover'); if (fc) fc.style.background = t.color || '#333';
+  const fc = $('#fullCover');
+  if (fc) { if (cover) fc.src = cover; else fc.removeAttribute('src'); fc.style.background = t.color || '#333'; }
   set('#fullTitle', 'textContent', t.name);
   set('#fullArtist', 'textContent', t.artists || '—');
   const fbb = $('#fullBgBlur'); if (fbb) fbb.style.backgroundImage = cover ? `url(${cover})` : 'none';
@@ -411,7 +496,7 @@ function playIndex(i) {
 
 function togglePlay() {
   if (state.index < 0) return;
-  ensureAudioGraph();
+  if (activeAudio === audioA || activeAudio === audioB) ensureAudioGraph();
   if (activeAudio.paused) { activeAudio.play().catch(() => {}); state.playing = true; }
   else { activeAudio.pause(); state.playing = false; }
   updateNowPlaying();
@@ -456,16 +541,17 @@ if (seekBar) {
   seekBar.addEventListener('pointerdown', e => { state.seeking = true; seekBar.setPointerCapture(e.pointerId); seekFromEvent(e); });
   seekBar.addEventListener('pointermove', e => { if (state.seeking) seekFromEvent(e); });
   seekBar.addEventListener('pointerup', () => { state.seeking = false; });
+  seekBar.addEventListener('pointercancel', () => { state.seeking = false; });
 }
 
-[audioA, audioB].forEach(a => {
-  a.addEventListener('play', () => { state.playing = true; updateNowPlaying(); applySpeed(); });
+function attachAudio(a) {
+  a.addEventListener('play', () => { if (a === activeAudio) { state.playing = true; updateNowPlaying(); applySpeed(); } });
   a.addEventListener('pause', () => { if (a === activeAudio) { state.playing = false; updateNowPlaying(); } });
   a.addEventListener('ended', () => { if (a === activeAudio) nextTrack(true); });
   a.addEventListener('loadedmetadata', () => {
     if (a !== activeAudio) return;
     const t = state.queue[state.index];
-    if (t && isFinite(a.duration) && Math.abs((t.duration || 0) - a.duration) > 0.5) {
+    if (t && !t.online && isFinite(a.duration) && Math.abs((t.duration || 0) - a.duration) > 0.5) {
       t.duration = a.duration;
       dbPut(t).catch(() => {});
       renderLibrary(); renderHome();
@@ -480,10 +566,11 @@ if (seekBar) {
     }
     syncLyrics();
   });
-});
+}
+[audioA, audioB, onlineAudio].forEach(attachAudio);
 
 $('#fileInput')?.addEventListener('change', async (e) => {
-  const files = Array.from(e.target.files || []).filter(f => (f.type && f.type.startsWith('audio/')) || /\.(mp3|m4a|aac|wav|flac|ogg|opus)$/i.test(f.name));
+  const files = Array.from(e.target.files || []).filter(f => (f.type && f.type.startsWith('audio/')) || /\.(mp3|m4a|mp4|aac|wav|flac|ogg|oga|opus|weba|webm)$/i.test(f.name));
   if (!files.length) { e.target.value = ''; return; }
   for (const file of files) {
     const parsed = parseName(file.name);
@@ -519,13 +606,13 @@ $('#fileInput')?.addEventListener('change', async (e) => {
 });
 
 async function enrichCover(track) {
-  const q = encodeURIComponent(`${track.name} ${track.artists || ''}`.trim());
+  const q = `${track.name} ${track.artists || ''}`.trim();
   let cover = null;
-  const it = await fetchJSONProxy(`https://itunes.apple.com/search?term=${q}&media=music&entity=song&limit=1`);
-  if (it?.results?.[0]?.artworkUrl100) cover = it.results[0].artworkUrl100.replace('100x100bb', '600x600bb');
+  const it = await withTimeout(itunesSearch(q), 6000);
+  if (it?.[0]?.artworkUrl100) cover = it[0].artworkUrl100.replace('100x100bb', '600x600bb');
   if (!cover) {
-    const dz = await fetchJSONProxy(`https://api.deezer.com/search?q=${q}&limit=1`);
-    if (dz?.data?.[0]?.album?.cover_xl) cover = dz.data[0].album.cover_xl;
+    const dz = await withTimeout(deezerSearch(q), 7000);
+    if (dz?.[0]?.album?.cover_xl) cover = dz[0].album.cover_xl;
   }
   if (cover) {
     track.cover = cover;
@@ -543,7 +630,7 @@ async function getSoundCloudClientId() {
   if (cached) return cached;
   const fallbacks = ['a3e059563d7fd3372b50484219fe24c', 'iZIs9mchVcX5lhVRyQGGH76t5KbyqYkQ'];
   for (const id of fallbacks) {
-    const test = await fetchJSONProxy(`https://api-v2.soundcloud.com/search/tracks?q=test&client_id=${id}&limit=1`);
+    const test = await withTimeout(fetchJSONProxy(`https://api-v2.soundcloud.com/search/tracks?q=test&client_id=${id}&limit=1`), 3500);
     if (test && Array.isArray(test.collection)) {
       localStorage.setItem('sc_client_id', id);
       return id;
@@ -553,34 +640,80 @@ async function getSoundCloudClientId() {
 }
 
 async function searchSoundCloud(q) {
-  const cid = await getSoundCloudClientId();
-  if (!cid) return [];
-  const url = `https://api-v2.soundcloud.com/search/tracks?q=${encodeURIComponent(q)}&client_id=${cid}&limit=10`;
-  const data = await fetchJSONProxy(url);
-  if (!data?.collection) return [];
-  return data.collection.map(t => ({
-    name: t.title,
-    artists: t.user?.username || '',
-    album: '',
-    duration: Math.round((t.duration || 0) / 1000),
-    cover: t.artwork_url ? t.artwork_url.replace('-large', '-t500x500') : null,
-    url: null,
-    scId: t.id,
-    source: 'SoundCloud'
-  }));
+  try {
+    const cid = await getSoundCloudClientId();
+    if (!cid) return [];
+    const url = `https://api-v2.soundcloud.com/search/tracks?q=${encodeURIComponent(q)}&client_id=${cid}&limit=10`;
+    const data = await fetchJSONProxy(url);
+    if (!data?.collection) return [];
+    return data.collection.map(t => ({
+      name: t.title,
+      artists: t.user?.username || '',
+      album: '',
+      duration: Math.round((t.duration || 0) / 1000),
+      cover: t.artwork_url ? t.artwork_url.replace('-large', '-t500x500') : null,
+      url: null,
+      scId: t.id,
+      source: 'SoundCloud'
+    }));
+  } catch { return []; }
 }
 
 async function scStream(id) {
-  const cid = await getSoundCloudClientId();
-  if (!cid) return null;
-  const trackData = await fetchJSONProxy(`https://api-v2.soundcloud.com/tracks/${id}?client_id=${cid}`);
-  const transcodings = trackData?.media?.transcodings || [];
-  const prog = transcodings.find(t => t.format?.protocol === 'progressive') || transcodings[0];
-  if (!prog) return null;
-  const streamData = await fetchJSONProxy(prog.url + '?client_id=' + cid);
-  const direct = streamData?.url;
-  if (!direct) return null;
-  return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(direct);
+  try {
+    const cid = await getSoundCloudClientId();
+    if (!cid) return null;
+    const trackData = await withTimeout(fetchJSONProxy(`https://api-v2.soundcloud.com/tracks/${id}?client_id=${cid}`), 6000);
+    const transcodings = trackData?.media?.transcodings || [];
+    const prog = transcodings.find(t => t.format?.protocol === 'progressive') || transcodings[0];
+    if (!prog) return null;
+    const streamData = await withTimeout(fetchJSONProxy(prog.url + '?client_id=' + cid), 6000);
+    const direct = streamData?.url;
+    if (!direct) return null;
+    return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(direct);
+  } catch { return null; }
+}
+
+async function playOnlineItem(x, btn) {
+  let url = x.url;
+  if (!url && x.scId) {
+    if (btn) btn.textContent = '...';
+    url = await scStream(x.scId);
+    if (btn) btn.textContent = '+';
+  }
+  if (!url) return false;
+  const cover = x.cover || null;
+  const color = cover ? await colorFrom(cover) : hashColor(x.name);
+  const track = {
+    id: uid(), name: x.name, artists: x.artists, album: x.album,
+    duration: x.duration, cover, color, url, online: true,
+    source: x.source, addedAt: Date.now()
+  };
+  state.queue = [track];
+  playIndex(0);
+  return true;
+}
+
+async function addOnlineItem(x, btn) {
+  btn.textContent = '...';
+  let url = x.url;
+  if (!url && x.scId) {
+    const scUrl = await scStream(x.scId);
+    if (scUrl) { url = scUrl; x.source = 'SoundCloud'; }
+  }
+  if (!url) { btn.textContent = '×'; return; }
+  const cover = x.cover || null;
+  const color = cover ? await colorFrom(cover) : hashColor(x.name);
+  const track = {
+    id: uid(), name: x.name, artists: x.artists, album: x.album,
+    duration: x.duration, cover, color, url, online: true,
+    source: x.source, addedAt: Date.now()
+  };
+  state.library.push(track);
+  await dbPut(track);
+  state.library.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+  renderAll();
+  btn.textContent = '✓';
 }
 
 async function doSearch() {
@@ -589,19 +722,26 @@ async function doSearch() {
   const q = inp.value.trim();
   if (!q) return;
   el.innerHTML = `<div class="empty-mini">Поиск...</div>`;
-  const [it, dz, sc] = await Promise.all([
-    fetchJSONProxy(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=10`),
-    fetchJSONProxy(`https://api.deezer.com/search?q=${encodeURIComponent(q)}&limit=10`),
-    searchSoundCloud(q)
+  const [itRes, dzRes, scRes] = await Promise.all([
+    withTimeout(itunesSearch(q), 7000),
+    withTimeout(deezerSearch(q), 8000),
+    withTimeout(searchSoundCloud(q), 4500)
   ]);
   const items = [];
-  (it?.results || []).forEach(r => {
-    if (r.previewUrl && r.trackName) items.push({ name: r.trackName, artists: r.artistName, album: r.collectionName, duration: 30, cover: r.artworkUrl100?.replace('100x100bb', '600x600bb'), url: r.previewUrl, source: 'iTunes' });
+  (itRes || []).forEach(r => {
+    if (r.previewUrl && r.trackName) items.push({
+      name: r.trackName, artists: r.artistName, album: r.collectionName, duration: 30,
+      cover: r.artworkUrl100?.replace('100x100bb', '600x600bb'),
+      url: r.previewUrl, source: 'iTunes'
+    });
   });
-  (dz?.data || []).forEach(r => {
-    if (r.preview && r.title) items.push({ name: r.title, artists: r.artist?.name || '', album: r.album?.title || '', duration: 30, cover: r.album?.cover_xl, url: r.preview, source: 'Deezer' });
+  (dzRes || []).forEach(r => {
+    if (r.preview && r.title) items.push({
+      name: r.title, artists: r.artist?.name || '', album: r.album?.title || '', duration: 30,
+      cover: r.album?.cover_xl, url: r.preview, source: 'Deezer'
+    });
   });
-  sc.forEach(x => items.push(x));
+  (scRes || []).forEach(x => items.push(x));
   const seen = new Set();
   const unique = items.filter(x => { const k = (x.name + '|' + x.artists).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
   if (!unique.length) { el.innerHTML = `<div class="empty-mini">Ничего не найдено</div>`; return; }
@@ -610,30 +750,23 @@ async function doSearch() {
       <div class="search-item-cover">${x.cover ? `<img src="${x.cover}" alt="">` : ''}</div>
       <div class="search-item-info">
         <div class="search-item-name">${esc(x.name)}</div>
-        <div class="search-item-artist">${esc(x.artists)} · ${x.source}</div>
+        <div class="search-item-artist">${esc(x.artists)} · ${esc(x.source)}</div>
       </div>
       <button class="search-add" data-add="${i}">+</button>
     </div>`).join('');
+  el.querySelectorAll('.search-item').forEach(item => {
+    item.addEventListener('click', async (e) => {
+      if (e.target.closest('.search-add')) return;
+      const x = unique[+item.dataset.i];
+      item.classList.add('loading');
+      await playOnlineItem(x, null);
+      item.classList.remove('loading');
+    });
+  });
   el.querySelectorAll('.search-add').forEach(btn => {
     btn.addEventListener('click', async (e) => {
       e.stopPropagation();
-      const x = unique[+btn.dataset.add];
-      const id = uid();
-      const cover = x.cover || null;
-      const color = cover ? await colorFrom(cover) : hashColor(x.name);
-      btn.textContent = '...';
-      let url = x.url;
-      if (x.scId) {
-        const scUrl = await scStream(x.scId);
-        if (scUrl) { url = scUrl; x.source = 'SoundCloud'; }
-      }
-      if (!url) { btn.textContent = '×'; return; }
-      const track = { id, name: x.name, artists: x.artists, album: x.album, duration: x.duration, cover, color, url, online: true, source: x.source, addedAt: Date.now() };
-      state.library.push(track);
-      await dbPut(track);
-      state.library.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
-      renderAll();
-      btn.textContent = '✓';
+      await addOnlineItem(unique[+btn.dataset.add], btn);
     });
   });
 }
@@ -708,10 +841,10 @@ function renderSettings() {
     </div>
     <div class="about">lume · Material You 3</div>
   `;
-  $('#segTheme')?.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; s.theme = b.dataset.v; applyTheme(); renderSettings(); });
-  $('#segAccent')?.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; s.accentMode = b.dataset.v; if (s.accentMode === 'preset') applyAccentPreset(s.accentColor); renderSettings(); });
-  $('#accentColor')?.addEventListener('input', e => { s.accentColor = e.target.value; if (s.accentMode === 'preset') applyAccentPreset(s.accentColor); });
-  $('#segLyrics')?.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; s.lyricsSize = b.dataset.v; applyLyricsSize(); renderSettings(); });
+  $('#segTheme')?.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; s.theme = b.dataset.v; applyTheme(); saveSettings(); renderSettings(); });
+  $('#segAccent')?.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; s.accentMode = b.dataset.v; if (s.accentMode === 'preset') applyAccentPreset(s.accentColor); saveSettings(); renderSettings(); });
+  $('#accentColor')?.addEventListener('input', e => { s.accentColor = e.target.value; if (s.accentMode === 'preset') applyAccentPreset(s.accentColor); saveSettings(); });
+  $('#segLyrics')?.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; s.lyricsSize = b.dataset.v; applyLyricsSize(); saveSettings(); renderSettings(); });
   $('#setCrossfade')?.addEventListener('input', e => { s.crossfade = +e.target.value; const v = $('#cfVal'); if (v) v.textContent = s.crossfade; saveSettings(); });
   $('#setSpeed')?.addEventListener('input', e => { s.speed = +e.target.value; const v = $('#speedVal'); if (v) v.textContent = s.speed; applySpeed(); saveSettings(); });
   $('#setPitch')?.addEventListener('click', e => { s.pitchWithSpeed = !s.pitchWithSpeed; e.currentTarget.classList.toggle('on', s.pitchWithSpeed); applySpeed(); saveSettings(); });
@@ -851,27 +984,37 @@ function loadSettings() {
 function saveSettings() { try { localStorage.setItem('lume-settings-v3', JSON.stringify(state.settings)); } catch {} }
 
 let activeTab = 'home';
+
+function updateNavIndicator(tab = activeTab) {
+  const nav = $('#bottomNav'), ind = $('#navIndicator');
+  if (!nav || !ind) return;
+  const btn = nav.querySelector(`.nav-item[data-tab="${tab}"]`);
+  if (!btn) return;
+  const nr = nav.getBoundingClientRect(), br = btn.getBoundingClientRect();
+  if (!br.width) return;
+  ind.style.width = br.width + 'px';
+  ind.style.transform = `translateX(${br.left - nr.left - 6}px)`;
+}
+
 function showPage(tab) {
   activeTab = tab;
   const map = { home: 'pageHome', library: 'pageLibrary', search: 'pageSearch', settings: 'pageSettings' };
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === map[tab]));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === tab));
-  const ind = $('#navIndicator');
-  if (ind) {
-    const idx = ['home','library','search','settings'].indexOf(tab);
-    ind.style.transform = `translateX(${idx * 100}%)`;
-  }
   if (tab === 'home') renderHome();
   if (tab === 'library') renderLibrary();
   if (tab === 'settings') renderSettings();
+  requestAnimationFrame(() => updateNavIndicator(tab));
 }
 document.querySelectorAll('.nav-item').forEach(n => n.addEventListener('click', () => showPage(n.dataset.tab)));
+window.addEventListener('resize', () => updateNavIndicator());
+window.addEventListener('orientationchange', () => setTimeout(() => updateNavIndicator(), 150));
 
 $('#homeSettingsBtn')?.addEventListener('click', () => showPage('settings'));
 $('#settingsBack')?.addEventListener('click', () => showPage('home'));
 $('#libSearchBtn')?.addEventListener('click', () => { showPage('search'); setTimeout(() => $('#searchInput')?.focus(), 100); });
 $('#searchGo')?.addEventListener('click', doSearch);
-$('#searchInput')?.addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
+$('#searchInput')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } });
 
 $('#shuffleAllBtn')?.addEventListener('click', () => {
   if (!state.library.length) return;
@@ -948,5 +1091,6 @@ async function migrateDB() {
     state.library.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
     renderAll();
   } catch (e) { renderAll(); }
+  requestAnimationFrame(() => updateNavIndicator(activeTab));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 })();
