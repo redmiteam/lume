@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="style.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.7/jsmediatags.min.js" defer></script>
 </head>
-<body>
+<body data-btn-shape="pill" data-mini-shape="island" data-bg="charcoal" data-align="center">
 <input type="file" id="fileInput" class="file-input" multiple accept="audio/*,.mp3,.m4a,.mp4,.aac,.wav,.flac,.ogg,.oga,.opus,.weba,.webm">
 <div id="app">
 
@@ -22,9 +22,14 @@
     <header class="page-head">
       <div class="home-top">
         <div class="brand"><span class="brand-dot"></span><span>lume</span></div>
-        <button class="icon-btn" id="homeSettingsBtn" aria-label="Settings">
-          <svg class="ic" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
-        </button>
+        <div class="home-top-actions">
+          <button class="icon-btn" id="sleepTimerBtn" aria-label="Sleep timer" title="Sleep">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>
+          </button>
+          <button class="icon-btn" id="homeSettingsBtn" aria-label="Settings">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+          </button>
+        </div>
       </div>
       <h1 id="greeting" class="greeting">Добрый вечер</h1>
       <div class="home-actions">
@@ -88,16 +93,21 @@
     <div id="settingsContent" class="settings-content"></div>
   </main>
 
-  <div id="miniPlayer" class="mini hidden">
-    <div class="mini-cover-wrap"><img id="miniCover" class="mini-cover" alt=""></div>
-    <div class="mini-info">
-      <div id="miniTitle" class="mini-title"></div>
-      <div id="miniArtist" class="mini-artist"></div>
+  <div id="miniPlayer" class="mini hidden" data-mini-style="island">
+    <div class="mini-content">
+      <div class="mini-cover-wrap"><img id="miniCover" class="mini-cover" alt=""></div>
+      <div class="mini-info">
+        <div id="miniTitle" class="mini-title"></div>
+        <div id="miniArtist" class="mini-artist"></div>
+      </div>
+      <div class="mini-actions" id="miniActions">
+        <button class="mini-play" id="miniPlay"></button>
+        <button class="mini-next" id="miniNext">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+        </button>
+      </div>
     </div>
-    <button class="mini-play" id="miniPlay"></button>
-    <button class="mini-next" id="miniNext">
-      <svg class="ic" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
-    </button>
+    <canvas id="miniWave" class="mini-wave" width="600" height="16"></canvas>
   </div>
 
   <nav class="bottom-nav" id="bottomNav">
@@ -128,14 +138,18 @@
         <button class="icon-btn" id="lyricsToggle"><svg class="ic" viewBox="0 0 24 24"><path d="M11 22v-3.5l4-4 3.5 3.5L15 22h-4zm6.5-10.5l-1.5-1.5 1.5-1.5 1.5 1.5-1.5 1.5zM4 6h16v2H4V6zm0 4h10v2H4v-2zm0 4h6v2H4v-2z"/></svg></button>
       </div>
     </header>
-    <div class="full-body">
+    <div class="full-body" id="fullBody">
       <div class="cover-wrap"><img id="fullCover" class="full-cover" alt=""></div>
       <div class="full-meta">
         <div id="fullTitle" class="full-title"></div>
         <div id="fullArtist" class="full-artist"></div>
+        <div id="qualityBadge" class="quality-badge hidden"></div>
       </div>
       <div class="seek-row">
-        <div id="seekBar" class="seek"><div id="seekFill" class="seek-fill"></div><div id="seekThumb" class="seek-thumb"></div></div>
+        <div id="seekBar" class="seek">
+          <div id="seekFill" class="seek-fill"></div>
+          <div id="seekThumb" class="seek-thumb"></div>
+        </div>
         <div class="seek-times"><span id="curTime">0:00</span><span id="durTime">0:00</span></div>
       </div>
       <div class="controls">
@@ -179,6 +193,16 @@
       <div style="width:42px"></div>
     </div>
     <div id="playerMenuBody" class="eq-body"></div>
+  </div>
+
+  <div id="sleepSheet" class="sheet hidden">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <button class="icon-btn" id="closeSleep"><svg class="ic" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button>
+      <div class="sheet-title" data-i18n="sleep_title">Таймер сна</div>
+      <div style="width:42px"></div>
+    </div>
+    <div id="sleepBody" class="eq-body"></div>
   </div>
 </div>
 <div id="toast" class="toast"></div>
