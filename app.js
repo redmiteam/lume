@@ -9,6 +9,7 @@ const state = {
   playing: false, shuffle: false, repeat: 0,
   full: false, lyricsOn: false,
   lyrics: null, lyricsTrack: '', seeking: false,
+  touchStartY: 0,
 };
 
 let db;
@@ -88,38 +89,66 @@ const hashColor = (str) => {
 
 const parseLRC = (lrc) => {
   const out = [];
+  let offset = 0;
   for (const raw of lrc.split('\n')) {
     const line = raw.trim();
     if (!line) continue;
-    const m = line.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/);
-    if (!m) continue;
-    const t = parseInt(m[1], 10) * 60 + parseFloat(m[2]);
-    if (m[3]) out.push({ t, text: m[3] });
+    const off = line.match(/^\[offset:([+-]?\d+)\]$/i);
+    if (off) { offset = parseInt(off[1], 10) / 1000; continue; }
+    const tags = [...line.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
+    if (!tags.length) continue;
+    const text = line.replace(/\[(\d+):(\d+(?:\.\d+)?)\]/g, '').trim();
+    if (!text) continue;
+    for (const m of tags) {
+      const t = parseInt(m[1], 10) * 60 + parseFloat(m[2]) + offset;
+      out.push({ t, text });
+    }
   }
   return out.sort((a, b) => a.t - b.t);
 };
 
-async function loadLyrics(track) {
+async function loadLyrics(track, force) {
   state.lyricsTrack = track.id;
   state.lyrics = null;
-  renderLyrics();
+  renderLyrics('Загрузка...');
   try {
-    const p = new URLSearchParams({ track_name: track.name, artist_name: track.artists || '' });
+    const p = new URLSearchParams({
+      track_name: track.name,
+      artist_name: track.artists || '',
+      ...(track.album ? { album_name: track.album } : {}),
+      ...(track.duration ? { duration: Math.round(track.duration) } : {}),
+    });
     const r = await fetch('https://lrclib.net/api/search?' + p);
-    if (!r.ok) return;
-    const arr = await r.json();
-    if (!Array.isArray(arr) || !arr.length) return;
-    const best = arr.find(x => x.syncedLyrics) || arr.find(x => x.plainLyrics) || arr[0];
-    if (best.syncedLyrics) state.lyrics = { synced: true, lines: parseLRC(best.syncedLyrics) };
-    else if (best.plainLyrics) state.lyrics = { synced: false, lines: best.plainLyrics.split('\n').map(text => ({ t: null, text })) };
-    renderLyrics();
+    if (r.ok) {
+      const arr = await r.json();
+      if (Array.isArray(arr) && arr.length) {
+        const best = arr.find(x => x.syncedLyrics) || arr.find(x => x.plainLyrics) || arr[0];
+        if (best.syncedLyrics) state.lyrics = { synced: true, lines: parseLRC(best.syncedLyrics) };
+        else if (best.plainLyrics) state.lyrics = { synced: false, lines: best.plainLyrics.split('\n').map(text => ({ t: null, text })) };
+      }
+    }
+    if (!state.lyrics) {
+      const r2 = await fetch(`https://api.lyrics.ovh/v1/${encodeURIComponent(track.artists || '')}/${encodeURIComponent(track.name)}`);
+      if (r2.ok) {
+        const d2 = await r2.json();
+        if (d2.lyrics) state.lyrics = { synced: false, lines: d2.lyrics.split('\n').map(text => ({ t: null, text })) };
+      }
+    }
+    if (!state.lyrics) state.lyrics = null;
   } catch {}
+  renderLyrics();
 }
 
-function renderLyrics() {
-  const el = $('#lyricsView');
+function renderLyrics(msg) {
+  const el = $('#lyricsContent');
+  if (msg) { el.innerHTML = `<div class="lyric-empty">${esc(msg)}</div>`; return; }
   if (!state.lyrics || !state.lyrics.lines || !state.lyrics.lines.length) {
-    el.innerHTML = `<div class="lyric-empty">Текст не найден</div>`;
+    el.innerHTML = `<div class="lyric-empty">Текст не найден<br><button class="lyric-retry" id="retryLyrics">Повторить</button></div>`;
+    const btn = $('#retryLyrics');
+    if (btn) btn.addEventListener('click', () => {
+      const t = state.queue[state.index];
+      if (t) loadLyrics(t, true);
+    });
     return;
   }
   el.innerHTML = state.lyrics.lines.map((l, i) => `<div class="lyric-line" data-i="${i}">${esc(l.text)}</div>`).join('');
@@ -131,7 +160,7 @@ function syncLyrics() {
   const t = audio.currentTime;
   let idx = -1;
   for (let i = 0; i < lines.length; i++) { if (lines[i].t <= t) idx = i; else break; }
-  const els = $('#lyricsView').querySelectorAll('.lyric-line');
+  const els = $('#lyricsContent').querySelectorAll('.lyric-line');
   els.forEach((el, i) => el.classList.toggle('active', i === idx));
   if (idx >= 0 && els[idx]) els[idx].scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
@@ -339,7 +368,7 @@ $('#fileInput').addEventListener('change', async (e) => {
       if (tags.picture && tags.picture.data) {
         try {
           const bytes = new Uint8Array(tags.picture.data);
-          const blob = new Blob([bytes], { type: tags.picture.format });
+          const blob = new Blob([bytes], { type: tags.picture.format || 'image/jpeg' });
           cover = await dataURL(blob);
         } catch {}
       }
@@ -386,6 +415,25 @@ $('#lyricsToggle').addEventListener('click', (e) => {
   e.currentTarget.classList.toggle('on', state.lyricsOn);
   if (state.lyricsOn && state.index >= 0) loadLyrics(state.queue[state.index]);
 });
+
+$('#closeLyrics').addEventListener('click', () => {
+  state.lyricsOn = false;
+  $('#fullPlayer').classList.remove('lyrics-on');
+  $('#lyricsToggle').classList.remove('on');
+});
+
+const lyricsView = $('#lyricsView');
+lyricsView.addEventListener('touchstart', (e) => {
+  state.touchStartY = e.touches[0].clientY;
+}, { passive: true });
+lyricsView.addEventListener('touchend', (e) => {
+  const dy = e.changedTouches[0].clientY - state.touchStartY;
+  if (dy > 60) {
+    state.lyricsOn = false;
+    $('#fullPlayer').classList.remove('lyrics-on');
+    $('#lyricsToggle').classList.remove('on');
+  }
+}, { passive: true });
 
 (async () => {
   try {

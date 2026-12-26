@@ -8,6 +8,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="m9xvii">
 <title>m9xvii music</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,300..800&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
@@ -73,7 +76,13 @@
         <button class="ctrl-btn" id="repeatBtn" aria-label="Repeat">↻</button>
       </div>
     </div>
-    <div id="lyricsView" class="lyrics"></div>
+
+    <div id="lyricsView" class="lyrics">
+      <div class="lyrics-top">
+        <button class="icon-btn" id="closeLyrics" aria-label="Close lyrics">×</button>
+      </div>
+      <div id="lyricsContent"></div>
+    </div>
   </section>
 </div>
 <script src="app.js"></script>

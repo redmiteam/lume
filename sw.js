@@ -1,4 +1,4 @@
-const CACHE = 'm9xvii-music-v4';
+const CACHE = 'm9xvii-music-v5';
 const ASSETS = ['./', './index.html', './style.css', './app.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', e => {
