@@ -32,38 +32,20 @@ const I18N = {
     library_title:'медиатека',
     library_empty:'пока пусто. импортируй треки через папку или найди в поиске.',
     search_title:'поиск', search_placeholder:'трек, артист, альбом...', search_loading:'поиск...', search_nothing:'ничего не найдено',
-    settings_title:'настройки', settings_appearance:'внешний вид', settings_theme:'тема', settings_theme_sub:'тёмная / светлая / amoled',
-    settings_accent:'акцент', settings_accent_sub:'из обложки или свой цвет', settings_accent_color:'цвет акцента',
-    settings_bg:'фон', settings_bg_sub:'чёрный / угольный / тинт / рамки',
-    settings_card_rounding:'скругление карточек', settings_card_rounding_sub:'px',
-    settings_player:'плеер', settings_btn_shape:'форма кнопок', settings_btn_shape_sub:'таблетки / круги / квадраты / острые',
-    settings_track_align:'выравнивание трека', settings_track_align_sub:'центр / слева / к низу',
-    settings_typography:'типографика', settings_font_head:'шрифт заголовков', settings_font_lyrics:'шрифт лирики', settings_font_time:'шрифт таймкодов',
-    settings_lyrics_size:'размер лирики',
-    settings_mini:'мини-плеер', settings_mini_shape:'форма', settings_mini_shape_sub:'остров / во всю ширину / капсула',
-    settings_mini_buttons:'кнопки', settings_mini_buttons_sub:'пауза+некст / пауза+прев / пауза / выкл',
-    settings_mini_progress:'прогресс', settings_mini_progress_sub:'линия / волна / выкл',
-    settings_lyrics:'лирика', settings_active_lyric:'цвет активной строки', settings_active_lyric_sub:'глоу / белый / акцент / чип',
-    settings_scrubber:'скраббер', settings_scrub_thick:'толщина линии', settings_scrub_thumb:'форма бегунка', settings_scrub_thumb_sub:'точка / палка / капсула', settings_scrub_wave:'амплитуда волны',
-    settings_playback:'воспроизведение', settings_crossfade:'кроссфейд', settings_crossfade_sub:'сек',
-    settings_speed:'скорость', settings_pitch:'питч следует за скоростью', settings_pitch_sub:'как на виниле',
-    settings_eq:'эквалайзер', settings_eq_sub:'7 полос, пресеты',
-    settings_library:'медиатека', settings_import:'импорт треков', settings_import_sub:'из файлов',
-    settings_clear:'очистить медиатеку', settings_clear_sub:'удалить все треки',
-    settings_export:'экспорт медиатеки', settings_export_sub:'json-файл',
-    settings_import_lib:'импорт медиатеки', settings_import_lib_sub:'из json',
-    settings_quality_badge:'бейдж качества', settings_quality_badge_sub:'скрыть / lossless / битрейт / формат',
-    settings_cloud:'облако', settings_cloud_sub:'синхронизация метаданных и потоков', settings_cloud_url:'url воркера', settings_cloud_token:'токен', settings_cloud_id:'id пользователя',
+    settings_title:'настройки', settings_appearance:'внешний вид', settings_theme:'тема', settings_accent:'акцент', settings_accent_color:'цвет акцента',
+    settings_bg:'фон', settings_card_rounding:'скругление карточек', settings_mini:'мини-плеер', settings_mini_shape:'форма',
+    settings_mini_buttons:'кнопки', settings_mini_progress:'прогресс', settings_scrub_wave:'амплитуда волны',
+    settings_speed:'скорость', settings_crossfade:'кроссфейд', settings_library:'медиатека', settings_clear:'очистить медиатеку',
+    settings_export:'экспорт медиатеки', settings_quality_badge:'бейдж качества', settings_cloud:'облако',
+    settings_cloud_url:'url воркера', settings_cloud_token:'токен', settings_cloud_id:'id пользователя',
     settings_cloud_push:'↑ загрузить в облако', settings_cloud_pull:'↓ скачать из облака',
-    settings_language:'язык', settings_remote:'remote json', settings_remote_sub:'url плейлиста (r2/worker)', settings_remote_btn:'загрузить',
-    settings_version:'версия', settings_version_sub:'lume 2.3.0',
+    settings_language:'язык', settings_remote:'remote json', settings_remote_btn:'загрузить',
     player_now:'сейчас играет', player_menu_title:'плеер', eq_title:'эквалайзер', sleep_title:'таймер сна',
     lyrics_loading:'загрузка...', lyrics_none:'текст не найден', lyrics_retry:'повторить',
     greeting_morning:'доброе утро', greeting_day:'добрый день', greeting_evening:'добрый вечер', greeting_night:'доброй ночи',
     toast_added:'добавлено', toast_error:'ошибка', toast_cleared:'очищено', toast_loaded:'загружено', toast_stream:'поток недоступен',
-    toast_exported:'экспортировано', toast_imported:'импортировано', toast_pushed:'отправлено', toast_pulled:'получено',
-    toast_quota:'хранилище заполнено', toast_sleep:'таймер сна выключен',
-    confirm_clear:'удалить все треки из медиатеки?', done:'✓',
+    toast_exported:'экспортировано', toast_pushed:'отправлено', toast_pulled:'получено', toast_sleep:'таймер сна выключен',
+    confirm_clear:'удалить все треки из медиатеки?',
     sleep_off:'выкл', sleep_15:'15 мин', sleep_30:'30 мин', sleep_45:'45 мин', sleep_60:'1 час', sleep_end:'конец трека'
   },
   en: {
@@ -73,38 +55,20 @@ const I18N = {
     library_title:'library',
     library_empty:'empty. tap folder icon to import or search in search.',
     search_title:'search', search_placeholder:'track, artist, album...', search_loading:'searching...', search_nothing:'nothing found',
-    settings_title:'settings', settings_appearance:'appearance', settings_theme:'theme', settings_theme_sub:'dark / light / amoled',
-    settings_accent:'accent', settings_accent_sub:'from cover or custom', settings_accent_color:'accent color',
-    settings_bg:'background', settings_bg_sub:'black / charcoal / tint / outline',
-    settings_card_rounding:'card rounding', settings_card_rounding_sub:'px',
-    settings_player:'player', settings_btn_shape:'button shape', settings_btn_shape_sub:'pill / circle / square / sharp',
-    settings_track_align:'track alignment', settings_track_align_sub:'center / left / bottom',
-    settings_typography:'typography', settings_font_head:'headers font', settings_font_lyrics:'lyrics font', settings_font_time:'timecodes font',
-    settings_lyrics_size:'lyrics size',
-    settings_mini:'mini player', settings_mini_shape:'shape', settings_mini_shape_sub:'island / full / capsule',
-    settings_mini_buttons:'buttons', settings_mini_buttons_sub:'pause+next / pause+prev / pause / off',
-    settings_mini_progress:'progress', settings_mini_progress_sub:'line / wave / off',
-    settings_lyrics:'lyrics', settings_active_lyric:'active line color', settings_active_lyric_sub:'glow / white / accent / chip',
-    settings_scrubber:'scrubber', settings_scrub_thick:'line thickness', settings_scrub_thumb:'thumb shape', settings_scrub_thumb_sub:'dot / bar / capsule', settings_scrub_wave:'wave amplitude',
-    settings_playback:'playback', settings_crossfade:'crossfade', settings_crossfade_sub:'sec',
-    settings_speed:'speed', settings_pitch:'pitch follows speed', settings_pitch_sub:'vinyl-like',
-    settings_eq:'equalizer', settings_eq_sub:'7 bands, presets',
-    settings_library:'library', settings_import:'import tracks', settings_import_sub:'from files',
-    settings_clear:'clear library', settings_clear_sub:'remove all tracks',
-    settings_export:'export library', settings_export_sub:'json file',
-    settings_import_lib:'import library', settings_import_lib_sub:'from json',
-    settings_quality_badge:'quality badge', settings_quality_badge_sub:'hidden / lossless / bitrate / format',
-    settings_cloud:'cloud', settings_cloud_sub:'metadata & stream sync', settings_cloud_url:'worker url', settings_cloud_token:'token', settings_cloud_id:'user id',
+    settings_title:'settings', settings_appearance:'appearance', settings_theme:'theme', settings_accent:'accent', settings_accent_color:'accent color',
+    settings_bg:'background', settings_card_rounding:'card rounding', settings_mini:'mini player', settings_mini_shape:'shape',
+    settings_mini_buttons:'buttons', settings_mini_progress:'progress', settings_scrub_wave:'wave amplitude',
+    settings_speed:'speed', settings_crossfade:'crossfade', settings_library:'library', settings_clear:'clear library',
+    settings_export:'export library', settings_quality_badge:'quality badge', settings_cloud:'cloud',
+    settings_cloud_url:'worker url', settings_cloud_token:'token', settings_cloud_id:'user id',
     settings_cloud_push:'↑ push to cloud', settings_cloud_pull:'↓ pull from cloud',
-    settings_language:'language', settings_remote:'remote json', settings_remote_sub:'playlist url (r2/worker)', settings_remote_btn:'load',
-    settings_version:'version', settings_version_sub:'lume 2.3.0',
+    settings_language:'language', settings_remote:'remote json', settings_remote_btn:'load',
     player_now:'now playing', player_menu_title:'player', eq_title:'equalizer', sleep_title:'sleep timer',
     lyrics_loading:'loading...', lyrics_none:'lyrics not found', lyrics_retry:'retry',
     greeting_morning:'good morning', greeting_day:'good afternoon', greeting_evening:'good evening', greeting_night:'good night',
     toast_added:'added', toast_error:'error', toast_cleared:'cleared', toast_loaded:'loaded', toast_stream:'stream unavailable',
-    toast_exported:'exported', toast_imported:'imported', toast_pushed:'pushed', toast_pulled:'pulled',
-    toast_quota:'storage full', toast_sleep:'sleep timer off',
-    confirm_clear:'delete all tracks from library?', done:'✓',
+    toast_exported:'exported', toast_pushed:'pushed', toast_pulled:'pulled', toast_sleep:'sleep timer off',
+    confirm_clear:'delete all tracks from library?',
     sleep_off:'off', sleep_15:'15 min', sleep_30:'30 min', sleep_45:'45 min', sleep_60:'1 hour', sleep_end:'end of track'
   }
 };
@@ -113,8 +77,8 @@ let lang = 'ru';
 const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.ru[k] || k;
 
 const DEFAULT_SETTINGS = {
-  theme: 'dark', accentMode: 'auto', accentColor: '#d0bcff',
-  bgStyle: 'charcoal', cardRounding: 20,
+  theme: 'dark', accentMode: 'auto', accentColor: '#d8c7ff',
+  bgStyle: 'charcoal', cardRounding: 22,
   buttonShape: 'pill', trackAlign: 'center',
   fontHead: 'system', fontHeadItalic: false, fontHeadBold: true,
   fontLyrics: 'system', fontLyricsItalic: false, fontLyricsBold: true,
@@ -144,8 +108,8 @@ const fmt = (s) => { if (!isFinite(s) || s < 0) s = 0; return Math.floor(s / 60)
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : (Date.now() + Math.random()).toString(36);
 const withTimeout = (p, ms) => Promise.race([Promise.resolve(p).catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
-const colorCss = (c) => !c ? '#333' : (typeof c === 'string' ? c : `hsl(${c.h},${c.s}%,${c.l}%)`);
-const hashColor = (str) => { let h=0; for (let i=0;i<(str||'').length;i++) h=(h*31+str.charCodeAt(i))>>>0; return { h:h%360, s:70, l:60 }; };
+const colorCss = (c) => !c ? '#2d2246' : (typeof c === 'string' ? c : `hsl(${c.h},${c.s}%,${c.l}%)`);
+const hashColor = (str) => { let h=0; for (let i=0;i<(str||'').length;i++) h=(h*31+str.charCodeAt(i))>>>0; return { h:255+(h%45), s:72, l:62 }; };
 
 function greetingText() {
   const h = new Date().getHours();
@@ -228,7 +192,7 @@ async function colorFrom(src) {
       else h=(R-G)/d0+4;
       h=(h*60+360)%360;
     }
-    s=Math.min(1,Math.max(.5,s)); l=Math.min(.62,Math.max(.46,l));
+    s=Math.min(1,Math.max(.45,s)); l=Math.min(.76,Math.max(.62,l));
     URL.revokeObjectURL(url);
     return { h:Math.round(h), s:Math.round(s*100), l:Math.round(l*100) };
   } catch { return null; }
@@ -239,18 +203,17 @@ function applyAccentFromColor(c) {
   document.documentElement.style.setProperty('--primary', `hsl(${col.h},${col.s}%,${col.l}%)`);
   document.documentElement.style.setProperty('--primary-container', `hsl(${col.h},${Math.round(col.s*.55)}%,${Math.round(col.l*.42)}%)`);
   document.documentElement.style.setProperty('--on-primary', `hsl(${col.h},${Math.round(col.s*.6)}%,${Math.round(col.l*.22)}%)`);
-  document.documentElement.style.setProperty('--on-primary-container', `hsl(${col.h},${Math.round(col.s*.7)}%,${Math.round(Math.min(92,col.l+30))}%)`);
-  const fb=$('#fullBg'); if(fb) fb.style.background=`hsl(${col.h},${col.s}%,${col.l}%)`;
+  document.documentElement.style.setProperty('--on-primary-container', `hsl(${col.h},${Math.round(col.s*.7)}%,${Math.round(Math.min(92,col.l+22))}%)`);
+  const fb=$('#fullBg'); if(fb) fb.style.background=`radial-gradient(circle at 50% 25%,hsl(${col.h},${col.s}%,${col.l}%),#2b1854 70%)`;
 }
 function applyAccentPreset(hex) {
   document.documentElement.style.setProperty('--primary', hex);
   document.documentElement.style.setProperty('--primary-container', '#4f378b');
   document.documentElement.style.setProperty('--on-primary', '#381e72');
   document.documentElement.style.setProperty('--on-primary-container', '#eaddff');
-  const fb=$('#fullBg'); if(fb) fb.style.background=hex;
+  const fb=$('#fullBg'); if(fb) fb.style.background=`radial-gradient(circle at 50% 25%,${hex},#2b1854 70%)`;
 }
 
-/* ===== DB ===== */
 let db;
 const DB_NAME = 'lume-v3';
 const openDB = () => new Promise((res, rej) => {
@@ -270,7 +233,6 @@ const dbAudioPut = (a) => new Promise((res, rej) => { if (!db) return res(); try
 const dbAudioGet = (id) => new Promise(r => { if (!db) return r(null); try { const q = db.transaction('audio','readonly').objectStore('audio').get(id); q.onsuccess = () => r(q.result||null); q.onerror = () => r(null); } catch { r(null); } });
 const dbAudioClear = () => new Promise(r => { if (!db) return r(); try { const q = db.transaction('audio','readwrite').objectStore('audio').clear(); q.onsuccess = () => r(); q.onerror = () => r(); } catch { r(); } });
 
-/* ===== AUDIO GRAPH (with CORS fallback) ===== */
 let audioCtx, srcA, srcB, srcOnline, gainA, gainB, gainOnline, eqFilters=[], masterGain;
 let audioReady = false, onlineCorsBypass = false;
 function ensureAudioGraph() {
@@ -303,9 +265,8 @@ function ensureAudioGraph() {
     masterGain = audioCtx.createGain(); masterGain.gain.value = 1;
     node.connect(masterGain).connect(audioCtx.destination);
     audioReady = true;
-  } catch (e) {
+  } catch {
     onlineCorsBypass = true;
-    console.warn('audio graph', e);
   }
 }
 function setEqBand(i, v) { state.settings.eqBands[i] = v; if (eqFilters[i]) eqFilters[i].gain.value = v; }
@@ -351,7 +312,6 @@ async function switchTrack(track) {
       await onlineAudio.play();
       state.playing = true;
     } catch {
-      // retry without crossOrigin if server lacks CORS headers
       try {
         onlineAudio.removeAttribute('crossorigin');
         onlineAudio.src = streamUrl;
@@ -408,7 +368,6 @@ async function switchTrack(track) {
   }
 }
 
-/* ===== LYRICS ===== */
 const parseLRC = (lrc) => {
   const out = []; let offset = 0;
   for (const raw of lrc.split('\n')) {
@@ -424,20 +383,34 @@ const parseLRC = (lrc) => {
   return out.sort((a, b) => a.t - b.t);
 };
 async function lyricsLRCLIB(track) {
-  const p = new URLSearchParams({ track_name: track.name, artist_name: track.artists || '' });
-  if (track.album) p.set('album_name', track.album);
+  const artist = (track.artists || '').split(',')[0].trim();
+  const title = (track.name || '').replace(/\(.*?\)|\[.*?\]/g, '').trim();
+  const p = new URLSearchParams({ track_name: title || track.name, artist_name: artist });
   if (track.duration) p.set('duration', String(Math.round(track.duration)));
-  const data = await withTimeout(fetchJSONProxy('https://lrclib.net/api/get?' + p.toString()), 6000);
-  if (data?.syncedLyrics) return { synced:true, lines: parseLRC(data.syncedLyrics) };
-  if (data?.plainLyrics) return { synced:false, lines: data.plainLyrics.split('\n').map(text=>({t:null,text})) };
+  const direct = await withTimeout(fetchJSON('https://lrclib.net/api/get?' + p.toString()), 4500);
+  const data = direct || await withTimeout(fetchJSONProxy('https://lrclib.net/api/get?' + p.toString()), 4500);
+  if (data?.syncedLyrics) return { synced: true, lines: parseLRC(data.syncedLyrics) };
+  if (data?.plainLyrics) return { synced: false, lines: data.plainLyrics.split('\n').filter(Boolean).map(text => ({ t: null, text })) };
+  const search = await withTimeout(fetchJSON('https://lrclib.net/api/search?' + new URLSearchParams({ q: `${artist} ${title}`.trim() })), 4500);
+  const hit = Array.isArray(search) ? search.find(x => x.syncedLyrics || x.plainLyrics) : null;
+  if (hit?.syncedLyrics) return { synced: true, lines: parseLRC(hit.syncedLyrics) };
+  if (hit?.plainLyrics) return { synced: false, lines: hit.plainLyrics.split('\n').filter(Boolean).map(text => ({ t: null, text })) };
   return null;
 }
 async function lyricsOVH(track) {
-  const data = await withTimeout(fetchJSONProxy(`https://api.lyrics.ovh/v1/${encodeURIComponent(track.artists || '')}/${encodeURIComponent(track.name)}`), 6500);
-  if (data?.lyrics) return { synced:false, lines: data.lyrics.split('\n').map(l=>l.trim()).filter(Boolean).map(text=>({t:null,text})) };
+  const artist = encodeURIComponent((track.artists || '').split(',')[0].trim());
+  const title = encodeURIComponent((track.name || '').replace(/\(.*?\)|\[.*?\]/g, '').trim());
+  if (!artist || !title) return null;
+  const data = await withTimeout(fetchJSON(`https://api.lyrics.ovh/v1/${artist}/${title}`), 4500);
+  if (data?.lyrics) {
+    return {
+      synced: false,
+      lines: data.lyrics.split('\n').map(l => l.trim()).filter(Boolean).map(text => ({ t: null, text }))
+    };
+  }
   return null;
 }
-let lyricsRaf = null, lyricsState = null;
+let lyricsRaf = null, lyricsState = null, lyricsReqToken = 0;
 function stopLyricsLoop() { if (lyricsRaf) cancelAnimationFrame(lyricsRaf); lyricsRaf = null; }
 function startLyricsLoop() {
   stopLyricsLoop();
@@ -474,7 +447,8 @@ function renderLyrics(msg) {
     view.classList.remove('synced'); view.classList.add('unsynced'); return;
   }
   if (msg) {
-    el.innerHTML = `<div class="lyric-empty">${esc(msg)}</div>`;
+    el.innerHTML = `<div class="lyric-empty">${esc(msg)}<br><button class="lyric-retry pressable" id="retryLyrics">${esc(t('lyrics_retry'))}</button></div>`;
+    $('#retryLyrics')?.addEventListener('click', () => { if (state.index >= 0) loadLyrics(state.queue[state.index], true); });
     view.classList.remove('synced'); view.classList.add('unsynced'); return;
   }
   if (!state.lyrics?.lines?.length) {
@@ -483,7 +457,7 @@ function renderLyrics(msg) {
     return;
   }
   const synced = !!state.lyrics.synced;
-  el.innerHTML = state.lyrics.lines.map((l, i) => `<div class="lyric-line" data-t="${l.t ?? ''}">${esc(l.text)}</div>`).join('');
+  el.innerHTML = state.lyrics.lines.map((l) => `<div class="lyric-line" data-t="${l.t ?? ''}">${esc(l.text)}</div>`).join('');
   view.classList.toggle('synced', synced); view.classList.toggle('unsynced', !synced);
   el.style.transform = 'translate3d(0,0,0)';
   requestAnimationFrame(async () => {
@@ -497,16 +471,30 @@ function renderLyrics(msg) {
   });
 }
 async function loadLyrics(track, force) {
+  if (!track) return;
   if (!force && state.lyricsTrackId === track.id && state.lyrics) { renderLyrics(); return; }
+  const token = ++lyricsReqToken;
   state.lyrics = null; state.lyricsTrackId = track.id;
   renderLyrics(t('lyrics_loading'));
+  const guard = setTimeout(() => {
+    if (token === lyricsReqToken && !state.lyrics) renderLyrics(t('lyrics_none'));
+  }, 8000);
   for (const fn of [lyricsLRCLIB, lyricsOVH]) {
-    try { const res = await fn(track); if (res?.lines?.length) { state.lyrics = res; renderLyrics(); return; } } catch {}
+    try {
+      const res = await fn(track);
+      if (token !== lyricsReqToken) { clearTimeout(guard); return; }
+      if (res?.lines?.length) {
+        clearTimeout(guard);
+        state.lyrics = res;
+        renderLyrics();
+        return;
+      }
+    } catch {}
   }
-  renderLyrics(t('lyrics_none'));
+  clearTimeout(guard);
+  if (token === lyricsReqToken) renderLyrics(t('lyrics_none'));
 }
 
-/* ===== SEARCH & STREAMS ===== */
 async function itunesSearch(q) {
   const data = await new Promise(resolve => {
     const cb = '__jp_' + Math.random().toString(36).slice(2);
@@ -563,7 +551,6 @@ async function resolveYouTube(id) {
   return null;
 }
 
-/* ===== QUALITY & RENDER ===== */
 function getQuality(tr) {
   if (tr.online) return null;
   const ext = (tr.fileName || '').split('.').pop().toUpperCase();
@@ -658,11 +645,10 @@ function renderLibrary() {
 }
 
 function renderAll() {
-  try { renderHome(); } catch (e) { console.error('renderHome', e); }
-  try { renderLibrary(); } catch (e) { console.error('renderLibrary', e); }
+  try { renderHome(); } catch (e) { console.error(e); }
+  try { renderLibrary(); } catch (e) { console.error(e); }
 }
 
-/* ===== MINI & FULL PLAYER ===== */
 function updatePlayUI() {
   const mp=$('#miniPlay'), pb=$('#playBtn'), fp=$('#fullPlayer');
   if (mp) mp.innerHTML = state.playing ? IC.pause : IC.play;
@@ -714,7 +700,6 @@ function updateNowPlaying() {
   updatePlayUI(); applyMiniButtons(); updateMediaSession(tr);
 }
 
-/* ===== PROGRESS CANVAS ===== */
 let waveAnimRaf = null;
 function drawMiniWave() {
   const canvas = $('#miniWave'); if (!canvas) return;
@@ -726,7 +711,7 @@ function drawMiniWave() {
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, w, h);
-  const primary = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#d0bcff';
+  const primary = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#d8c7ff';
   const midY = h / 2;
   if (state.settings.miniProgress === 'wave' && amp > 0) {
     const period = 24 * dpr, ampPx = amp * dpr;
@@ -757,7 +742,6 @@ function startWaveAnim() {
 }
 function stopWaveAnim() { if (waveAnimRaf) cancelAnimationFrame(waveAnimRaf); waveAnimRaf = null; }
 
-/* ===== PLAYBACK ===== */
 let playToken = 0;
 async function playIndex(i) {
   const tr = state.queue[i]; if (!tr) return;
@@ -820,7 +804,6 @@ function prevTrack() {
   playIndex(i);
 }
 
-/* ===== SEEK & AUDIO EVENTS ===== */
 const seekBar = $('#seekBar');
 function updateSeek(p) {
   if ($('#seekFill')) $('#seekFill').style.width = (p*100) + '%';
@@ -872,7 +855,6 @@ function attachAudio(a) {
 }
 [audioA,audioB,onlineAudio].forEach(attachAudio);
 
-/* ===== IMPORT & SEARCH ===== */
 $('#fileInput')?.addEventListener('change', async (e) => {
   const files = Array.from(e.target.files||[]).filter(f => f.type.startsWith('audio/') || /\.(mp3|m4a|aac|wav|flac|ogg|opus|webm)$/i.test(f.name));
   for (const file of files) {
@@ -913,7 +895,6 @@ async function doSearch() {
   const items = [];
   (itRes||[]).forEach(r => { if (r.previewUrl && r.trackName) items.push({ name:r.trackName, artists:r.artistName, album:r.collectionName, duration:30, cover:r.artworkUrl100?.replace('100x100bb','600x600bb'), url:r.previewUrl, source:'iTunes', online:true }); });
   (dzRes||[]).forEach(r => { if (r.preview && r.title) items.push({ name:r.title, artists:r.artist?.name||'', album:r.album?.title||'', duration:30, cover:r.album?.cover_xl, url:r.preview, source:'Deezer', online:true }); });
-  (arRes||[]).push(...(arRes||[])); // keep clean below
   items.push(...(arRes||[]), ...(ytRes||[]));
   const seen = new Set();
   const unique = items.filter(x => { const k = (x.name+'|'+x.artists+'|'+x.source).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
@@ -943,7 +924,6 @@ async function doSearch() {
   bindPressables();
 }
 
-/* ===== CLOUD & REMOTE ===== */
 async function cloudPush() {
   const s = state.settings;
   if (!s.cloudUrl || !s.cloudUserId) { showToast(t('toast_error')); return; }
@@ -1011,21 +991,20 @@ async function loadRemoteLibrary(url) {
   renderAll(); showToast(`${t('toast_loaded')} ${n}`);
 }
 
-/* ===== SETTINGS & PRESSABLE ===== */
 function applySettings() {
   const s = state.settings, root = document.documentElement.style;
   if (s.theme === 'light') {
-    root.setProperty('--bg','#fef7ff'); root.setProperty('--surface','#fef7ff'); root.setProperty('--surface-1','#f7f2fa');
-    root.setProperty('--surface-2','#f3edf7'); root.setProperty('--surface-3','#ece6f0'); root.setProperty('--surface-4','#e6e0e9');
-    root.setProperty('--on-surface','#1d1b20'); root.setProperty('--on-surface-var','#49454f'); root.setProperty('--outline','#79747e');
+    root.setProperty('--bg','#f6f1ff'); root.setProperty('--surface','#fbf8ff'); root.setProperty('--surface-1','rgba(239,231,255,.78)');
+    root.setProperty('--surface-2','rgba(229,218,252,.78)'); root.setProperty('--surface-3','rgba(217,202,248,.82)'); root.setProperty('--surface-4','rgba(202,182,243,.85)');
+    root.setProperty('--on-surface','#1e172c'); root.setProperty('--on-surface-var','#564b6d'); root.setProperty('--outline','rgba(104,78,158,.24)');
   } else if (s.theme === 'amoled') {
-    root.setProperty('--bg','#000'); root.setProperty('--surface','#000'); root.setProperty('--surface-1','#08080a');
-    root.setProperty('--surface-2','#0e0e10'); root.setProperty('--surface-3','#161618'); root.setProperty('--surface-4','#1e1e22');
-    root.setProperty('--on-surface','#fff'); root.setProperty('--on-surface-var','#9a9aa0'); root.setProperty('--outline','#2a2a2f');
+    root.setProperty('--bg','#05030a'); root.setProperty('--surface','#0b0714'); root.setProperty('--surface-1','rgba(18,12,30,.8)');
+    root.setProperty('--surface-2','rgba(26,18,44,.78)'); root.setProperty('--surface-3','rgba(38,26,64,.76)'); root.setProperty('--surface-4','rgba(54,38,88,.76)');
+    root.setProperty('--on-surface','#f5efff'); root.setProperty('--on-surface-var','#b5a7d1'); root.setProperty('--outline','rgba(196,178,238,.22)');
   } else {
-    root.setProperty('--bg','#141218'); root.setProperty('--surface','#1d1b20'); root.setProperty('--surface-1','#211f26');
-    root.setProperty('--surface-2','#2b2930'); root.setProperty('--surface-3','#36343b'); root.setProperty('--surface-4','#47464f');
-    root.setProperty('--on-surface','#e6e0e9'); root.setProperty('--on-surface-var','#cac4d0'); root.setProperty('--outline','#49454f');
+    root.setProperty('--bg','#120f1a'); root.setProperty('--surface','#181422'); root.setProperty('--surface-1','rgba(36,30,52,.72)');
+    root.setProperty('--surface-2','rgba(49,40,70,.68)'); root.setProperty('--surface-3','rgba(66,54,94,.66)'); root.setProperty('--surface-4','rgba(92,76,128,.64)');
+    root.setProperty('--on-surface','#efeaf7'); root.setProperty('--on-surface-var','#cbc2db'); root.setProperty('--outline','rgba(196,178,238,.24)');
   }
   if (s.accentMode === 'preset') applyAccentPreset(s.accentColor);
   document.body.dataset.bg = s.bgStyle;
@@ -1061,20 +1040,12 @@ function applyI18n() {
 function bindPressables() {
   document.querySelectorAll('.pressable:not([data-press])').forEach(el => {
     el.dataset.press = '1';
-    el.addEventListener('pointerdown', e => {
-      const r = el.getBoundingClientRect();
-      const x = ((e.clientX - r.left) / Math.max(1, r.width)) * 100;
-      const y = ((e.clientY - r.top) / Math.max(1, r.height)) * 100;
-      const dx = Math.max(-4, Math.min(4, ((e.clientX - r.left) / Math.max(1, r.width) - .5) * 8));
-      const dy = Math.max(-4, Math.min(4, ((e.clientY - r.top) / Math.max(1, r.height) - .5) * 8));
-      el.style.setProperty('--gx', x.toFixed(1) + '%');
-      el.style.setProperty('--gy', y.toFixed(1) + '%');
-      el.style.setProperty('--px', dx.toFixed(1) + 'px');
-      el.style.setProperty('--py', dy.toFixed(1) + 'px');
-      el.classList.add('is-pressed');
-    });
-    const end = () => { el.classList.remove('is-pressed'); el.style.setProperty('--px','0px'); el.style.setProperty('--py','0px'); };
-    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('pointerleave', end);
+    const down = () => el.classList.add('is-pressed');
+    const up = () => el.classList.remove('is-pressed');
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('pointerleave', up);
   });
 }
 
@@ -1151,7 +1122,6 @@ function renderSettings() {
   bindPressables();
 }
 
-/* ===== NAV, SHEETS, FULL PLAYER SWIPE ===== */
 let activeTab = 'home';
 function updateNavIndicator(tab = activeTab) {
   const nav = $('#bottomNav'), ind = $('#navIndicator'); if (!nav || !ind) return;
