@@ -228,10 +228,10 @@ const openDB = () => new Promise((res, rej) => {
 });
 const dbMetaAll = () => new Promise(r => { if (!db) return r([]); try { const q = db.transaction('meta','readonly').objectStore('meta').getAll(); q.onsuccess = () => r(q.result||[]); q.onerror = () => r([]); } catch { r([]); } });
 const dbMetaPut = (m) => new Promise((res, rej) => { if (!db) return res(); try { const q = db.transaction('meta','readwrite').objectStore('meta').put(m); q.onsuccess = () => res(); q.onerror = () => rej(q.error); } catch (e) { rej(e); } });
-const dbMetaClear = () => new Promise(r => { if (!db) return r(); try { const q = db.transaction('meta','readwrite').objectStore('meta').clear(); q.onsuccess = () => r(); q.onerror = () => r(); } catch { r([]); } });
+const dbMetaClear = () => new Promise(r => { if (!db) return r(); try { const q = db.transaction('meta','readwrite').objectStore('meta').clear(); q.onsuccess = () => r(); q.onerror = () => r([]); } catch { r([]); } });
 const dbAudioPut = (a) => new Promise((res, rej) => { if (!db) return res(); try { const q = db.transaction('audio','readwrite').objectStore('audio').put(a); q.onsuccess = () => res(); q.onerror = () => rej(q.error); } catch (e) { rej(e); } });
 const dbAudioGet = (id) => new Promise(r => { if (!db) return r(null); try { const q = db.transaction('audio','readonly').objectStore('audio').get(id); q.onsuccess = () => r(q.result||null); q.onerror = () => r(null); } catch { r(null); } });
-const dbAudioClear = () => new Promise(r => { if (!db) return r(); try { const q = db.transaction('audio','readwrite').objectStore('audio').clear(); q.onsuccess = () => r(); q.onerror = () => r(); } catch { r([]); } });
+const dbAudioClear = () => new Promise(r => { if (!db) return r(); try { const q = db.transaction('audio','readwrite').objectStore('audio').clear(); q.onsuccess = () => r(); q.onerror = () => r([]); } catch { r([]); } });
 
 let audioCtx, srcA, srcB, srcOnline, gainA, gainB, gainOnline, eqFilters=[], masterGain;
 let audioReady = false, onlineCorsBypass = false;
@@ -271,9 +271,11 @@ function ensureAudioGraph() {
 }
 function setEqBand(i, v) { state.settings.eqBands[i] = v; if (eqFilters[i]) eqFilters[i].gain.value = v; }
 function applySpeed() {
+  const rate = Number(state.settings.speed) || 1;
   const preserve = !state.settings.pitchWithSpeed;
   [audioA, audioB, onlineAudio].forEach(a => {
-    a.playbackRate = state.settings.speed;
+    a.defaultPlaybackRate = rate;
+    a.playbackRate = rate;
     a.preservesPitch = preserve;
     a.webkitPreservesPitch = preserve;
   });
@@ -779,7 +781,7 @@ function togglePlay() {
   if (state.index < 0) return;
   ensureAudioGraph(); resumeCtx();
   if (activeAudio.paused) {
-    activeAudio.play().then(() => { state.playing = true; startWaveAnim(); updatePlayUI(); })
+    activeAudio.play().then(() => { state.playing = true; applySpeed(); startWaveAnim(); updatePlayUI(); })
       .catch(() => { state.playing = false; updatePlayUI(); showToast(t('toast_stream')); });
   } else {
     activeAudio.pause(); state.playing = false; stopWaveAnim(); updatePlayUI();
@@ -852,11 +854,14 @@ function sanitizeMeta(tr) {
   return m;
 }
 function attachAudio(a) {
+  a.addEventListener('canplay', () => { if (a===activeAudio) applySpeed(); });
+  a.addEventListener('loadeddata', () => { if (a===activeAudio) applySpeed(); });
   a.addEventListener('play', () => { if (a===activeAudio){ state.playing=true; updateNowPlaying(); applySpeed(); resumeCtx(); startWaveAnim(); } });
   a.addEventListener('pause', () => { if (a===activeAudio){ state.playing=false; updateNowPlaying(); stopWaveAnim(); } });
   a.addEventListener('ended', () => { if (a===activeAudio){ if (state.sleep.mode==='end'){ state.sleep.mode='off'; showToast(t('toast_sleep')); } nextTrack(true); } });
   a.addEventListener('loadedmetadata', () => {
     if (a!==activeAudio) return;
+    applySpeed();
     const tr = state.queue[state.index];
     if (tr && !tr.online && isFinite(a.duration) && Math.abs((tr.duration||0)-a.duration)>0.5) {
       tr.duration = a.duration;
@@ -1054,15 +1059,64 @@ function applyI18n() {
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => el.placeholder = t(el.dataset.i18nPlaceholder));
 }
 
+const HOLD_LABELS = {
+  playBtn: 'воспроизвести / пауза',
+  miniPlay: 'воспроизвести / пауза',
+  nextBtn: 'следующий трек',
+  miniNext: 'следующий трек',
+  prevBtn: 'предыдущий трек',
+  lyricsToggle: 'текст песни',
+  lyricsBottomBtn: 'текст песни',
+  shuffleBtn: 'перемешать',
+  repeatBtn: 'повтор трека',
+  eqSheetBtn: 'эквалайзер'
+};
+let holdTipEl = null, holdTipTimer = null;
+function showHoldTip(text) {
+  if (!holdTipEl) {
+    holdTipEl = document.createElement('div');
+    holdTipEl.className = 'hold-tip';
+    document.body.appendChild(holdTipEl);
+  }
+  holdTipEl.textContent = text;
+  holdTipEl.classList.add('show');
+  clearTimeout(holdTipTimer);
+  holdTipTimer = setTimeout(() => holdTipEl?.classList.remove('show'), 1100);
+}
 function bindPressables() {
   document.querySelectorAll('.pressable:not([data-press])').forEach(el => {
     el.dataset.press = '1';
-    const down = () => el.classList.add('is-pressed');
-    const up = () => el.classList.remove('is-pressed');
+    let holdTimer = null, held = false;
+    const clearHold = () => {
+      clearTimeout(holdTimer);
+      el.classList.remove('is-pressed', 'is-holding');
+    };
+    const down = () => {
+      held = false;
+      el.classList.add('is-pressed');
+      holdTimer = setTimeout(() => {
+        held = true;
+        el.classList.remove('is-pressed');
+        el.classList.add('is-holding');
+        const label = HOLD_LABELS[el.id] || el.getAttribute('aria-label') || el.textContent?.trim();
+        if (label) showHoldTip(label);
+      }, 340);
+    };
+    const up = (e) => {
+      if (held && e && e.type === 'pointerup') el.dataset.skipClick = '1';
+      clearHold();
+    };
     el.addEventListener('pointerdown', down);
     el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', up);
-    el.addEventListener('pointerleave', up);
+    el.addEventListener('pointercancel', clearHold);
+    el.addEventListener('pointerleave', clearHold);
+    el.addEventListener('click', e => {
+      if (el.dataset.skipClick === '1') {
+        el.dataset.skipClick = '';
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      }
+    }, true);
   });
 }
 
@@ -1151,7 +1205,15 @@ function updateNavIndicator(tab = activeTab) {
 function showPage(tab) {
   activeTab = tab;
   const map = { home:'pageHome', library:'pageLibrary', search:'pageSearch', settings:'pageSettings' };
-  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === map[tab]));
+  document.querySelectorAll('.page').forEach(p => {
+    const isTarget = p.id === map[tab];
+    p.classList.remove('page-enter');
+    p.classList.toggle('active', isTarget);
+    if (isTarget) {
+      void p.offsetWidth;
+      p.classList.add('page-enter');
+    }
+  });
   document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === tab));
   if (tab === 'home') renderHome();
   if (tab === 'library') renderLibrary();
@@ -1163,9 +1225,11 @@ document.querySelectorAll('.nav-item').forEach(n => n.addEventListener('click', 
 window.addEventListener('resize', () => updateNavIndicator());
 
 function openFullPlayer() { $('#fullPlayer')?.classList.add('open'); }
+let lyricsCloseTimer = null;
 function closeFullPlayer() {
   const fp = $('#fullPlayer'); if (!fp) return;
-  fp.classList.remove('open'); fp.classList.remove('lyrics-on');
+  clearTimeout(lyricsCloseTimer);
+  fp.classList.remove('open', 'lyrics-on', 'lyrics-closing');
   $('#lyricsToggle')?.classList.remove('on');
   $('#lyricsBottomBtn')?.classList.remove('on');
   state.lyricsOn = false; stopLyricsLoop();
@@ -1192,12 +1256,24 @@ function renderEQ() {
 }
 
 function toggleLyrics() {
-  state.lyricsOn = !state.lyricsOn;
-  $('#fullPlayer')?.classList.toggle('lyrics-on', state.lyricsOn);
-  $('#lyricsToggle')?.classList.toggle('on', state.lyricsOn);
-  $('#lyricsBottomBtn')?.classList.toggle('on', state.lyricsOn);
-  if (state.lyricsOn && state.index >= 0) loadLyrics(state.queue[state.index]);
-  else stopLyricsLoop();
+  const fp = $('#fullPlayer');
+  clearTimeout(lyricsCloseTimer);
+  if (state.lyricsOn) {
+    state.lyricsOn = false;
+    fp?.classList.remove('lyrics-on');
+    fp?.classList.add('lyrics-closing');
+    $('#lyricsToggle')?.classList.remove('on');
+    $('#lyricsBottomBtn')?.classList.remove('on');
+    stopLyricsLoop();
+    lyricsCloseTimer = setTimeout(() => fp?.classList.remove('lyrics-closing'), 420);
+  } else {
+    state.lyricsOn = true;
+    fp?.classList.remove('lyrics-closing');
+    fp?.classList.add('lyrics-on');
+    $('#lyricsToggle')?.classList.add('on');
+    $('#lyricsBottomBtn')?.classList.add('on');
+    if (state.index >= 0) loadLyrics(state.queue[state.index]);
+  }
 }
 
 $('#homeSettingsBtn')?.addEventListener('click', () => showPage('settings'));
@@ -1237,10 +1313,18 @@ $('#closeLyrics')?.addEventListener('click', () => { if (state.lyricsOn) toggleL
 $('#playerMoreBtn')?.addEventListener('click', () => {
   const s = state.settings;
   $('#playerMenuBody').innerHTML = `
-    <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_speed'))}</div><div class="setting-sub">${s.speed}×</div></div><input type="range" min="0.5" max="2" step="0.05" value="${s.speed}" id="pSpd" class="range"></div>
-    <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_crossfade'))}</div><div class="setting-sub">${s.crossfade} s</div></div><input type="range" min="0" max="12" step="1" value="${s.crossfade}" id="pCf" class="range"></div>`;
-  $('#pSpd')?.addEventListener('input', e => { s.speed = +e.target.value; applySpeed(); saveSettings(); });
-  $('#pCf')?.addEventListener('input', e => { s.crossfade = +e.target.value; saveSettings(); });
+    <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_speed'))}</div><div class="setting-sub" id="pSpdVal">${Number(s.speed).toFixed(1)}×</div></div><input type="range" min="0.5" max="2" step="0.1" value="${s.speed}" id="pSpd" class="range"></div>
+    <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_crossfade'))}</div><div class="setting-sub" id="pCfVal">${s.crossfade} s</div></div><input type="range" min="0" max="12" step="1" value="${s.crossfade}" id="pCf" class="range"></div>`;
+  $('#pSpd')?.addEventListener('input', e => {
+    s.speed = +e.target.value;
+    const val = $('#pSpdVal'); if (val) val.textContent = `${s.speed.toFixed(1)}×`;
+    applySpeed(); saveSettings();
+  });
+  $('#pCf')?.addEventListener('input', e => {
+    s.crossfade = +e.target.value;
+    const val = $('#pCfVal'); if (val) val.textContent = `${s.crossfade} s`;
+    saveSettings();
+  });
   openSheet('#playerMenuSheet');
 });
 $('#closePlayerMenu')?.addEventListener('click', () => closeSheet('#playerMenuSheet'));
