@@ -83,9 +83,9 @@ const DEFAULT_SETTINGS = {
   fontHead: 'system', fontHeadItalic: false, fontHeadBold: true,
   fontLyrics: 'system', fontLyricsItalic: false, fontLyricsBold: true,
   fontTime: 'mono', fontTimeItalic: false, fontTimeBold: true,
-  miniShape: 'island', miniButtons: 'pause-next', miniProgress: 'line',
+  miniShape: 'island', miniButtons: 'pause-next', miniProgress: 'wave',
   libView: 'list',
-  scrubThick: 4, scrubThumb: 'dot', scrubWave: 0,
+  scrubThick: 4, scrubThumb: 'dot', scrubWave: 1,
   activeLyric: 'glow', lyricsSize: 'medium',
   crossfade: 0, speed: 1, pitchWithSpeed: true, eqPreset: 'flat',
   eqBands: [0,0,0,0,0,0,0],
@@ -197,21 +197,24 @@ async function colorFrom(src) {
     return { h:Math.round(h), s:Math.round(s*100), l:Math.round(l*100) };
   } catch { return null; }
 }
+function bgBase() { return state.settings.theme === 'light' ? '#f6f1ff' : '#000000'; }
 function applyAccentFromColor(c) {
   if (!c) return;
   const col = typeof c === 'string' ? hashColor(c) : c;
+  const base = bgBase();
   document.documentElement.style.setProperty('--primary', `hsl(${col.h},${col.s}%,${col.l}%)`);
   document.documentElement.style.setProperty('--primary-container', `hsl(${col.h},${Math.round(col.s*.55)}%,${Math.round(col.l*.42)}%)`);
   document.documentElement.style.setProperty('--on-primary', `hsl(${col.h},${Math.round(col.s*.6)}%,${Math.round(col.l*.22)}%)`);
   document.documentElement.style.setProperty('--on-primary-container', `hsl(${col.h},${Math.round(col.s*.7)}%,${Math.round(Math.min(92,col.l+22))}%)`);
-  const fb=$('#fullBg'); if(fb) fb.style.background=`radial-gradient(circle at 50% 25%,hsl(${col.h},${col.s}%,${col.l}%),#000 72%)`;
+  const fb=$('#fullBg'); if(fb) fb.style.background=`radial-gradient(circle at 50% 25%,hsl(${col.h},${col.s}%,${col.l}%),${base} 72%)`;
 }
 function applyAccentPreset(hex) {
+  const base = bgBase();
   document.documentElement.style.setProperty('--primary', hex);
   document.documentElement.style.setProperty('--primary-container', '#4f378b');
   document.documentElement.style.setProperty('--on-primary', '#2b1558');
   document.documentElement.style.setProperty('--on-primary-container', '#eaddff');
-  const fb=$('#fullBg'); if(fb) fb.style.background=`radial-gradient(circle at 50% 25%,${hex},#000 72%)`;
+  const fb=$('#fullBg'); if(fb) fb.style.background=`radial-gradient(circle at 50% 25%,${hex},${base} 72%)`;
 }
 
 let db;
@@ -425,17 +428,25 @@ function startLyricsLoop() {
     if (!state.lyricsOn || !state.lyrics?.synced || !lyricsState) { lyricsRaf = null; return; }
     const tr = state.queue[state.index];
     const time = (activeAudio.currentTime || 0) + (tr?.lyricsOffset || 0);
-    let idx = 0;
-    for (let i = 0; i < lines.length; i++) { if (lines[i].t <= time) idx = i; else break; }
-    const cur = lyricsState.offsets[idx];
+    const firstT = lines[0]?.t ?? 0;
+    const beforeIntro = time < firstT - 0.35;
+    let idx = -1;
+    if (!beforeIntro) {
+      idx = 0;
+      for (let i = 0; i < lines.length; i++) { if (lines[i].t <= time) idx = i; else break; }
+    }
+    const cur = idx >= 0 ? lyricsState.offsets[idx] : null;
     if (cur) {
       const targetY = Math.min(0, view.clientHeight * 0.24 - cur.top);
       lyricsScrollY += (targetY - lyricsScrollY) * 0.14;
       el.style.transform = `translate3d(0,${lyricsScrollY.toFixed(2)}px,0)`;
-      if (idx !== lyricsState.active) {
-        lyricsState.active = idx;
-        lyricsState.els.forEach((n, i) => n.classList.toggle('active', i === idx));
-      }
+    } else {
+      lyricsScrollY += (0 - lyricsScrollY) * 0.14;
+      el.style.transform = `translate3d(0,${lyricsScrollY.toFixed(2)}px,0)`;
+    }
+    if (idx !== lyricsState.active) {
+      lyricsState.active = idx;
+      lyricsState.els.forEach((n, i) => n.classList.toggle('active', i === idx));
     }
     lyricsRaf = requestAnimationFrame(tick);
   };
@@ -466,7 +477,7 @@ function renderLyrics(msg) {
   requestAnimationFrame(async () => {
     if (document.fonts?.ready) { try { await document.fonts.ready; } catch {} }
     const els = [...el.querySelectorAll('.lyric-line')];
-    lyricsState = { els, offsets: els.map(e => ({ top: e.offsetTop, height: e.offsetHeight })), active: -1 };
+    lyricsState = { els, offsets: els.map(e => ({ top: e.offsetTop, height: e.offsetHeight })), active: -999 };
     if (synced) {
       els.forEach(n => n.addEventListener('click', () => { const tt = parseFloat(n.dataset.t); if (!isNaN(tt) && activeAudio.duration) activeAudio.currentTime = tt; }));
       if (state.lyricsOn) startLyricsLoop();
@@ -703,11 +714,11 @@ function updateNowPlaying() {
   updatePlayUI(); applyMiniButtons(); updateMediaSession(tr);
 }
 
-let waveAnimRaf = null;
+let waveAnimRaf = null, wavePhase = 0;
 function drawMiniWave() {
   const canvas = $('#miniWave'); if (!canvas) return;
-  const progress = activeAudio.duration ? activeAudio.currentTime / activeAudio.duration : 0;
-  const amp = state.settings.miniProgress === 'wave' ? (state.settings.scrubWave || 4) : 0;
+  const progress = activeAudio.duration ? Math.max(0, Math.min(1, activeAudio.currentTime / activeAudio.duration)) : 0;
+  const amp = state.settings.miniProgress === 'wave' ? (state.settings.scrubWave ?? 1) : 0;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const w = canvas.clientWidth * dpr, h = canvas.clientHeight * dpr;
   if (!w || !h) return;
@@ -715,32 +726,39 @@ function drawMiniWave() {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, w, h);
   const primary = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#d8c7ff';
+  const trackCol = getComputedStyle(document.documentElement).getPropertyValue('--line-track').trim() || 'rgba(255,255,255,.2)';
   const midY = h / 2;
+  const px = w * progress;
   if (state.settings.miniProgress === 'wave' && amp > 0) {
-    const period = 24 * dpr, ampPx = amp * dpr;
+    const period = 28 * dpr, ampPx = amp * dpr;
     const drawWave = (color, clipW) => {
       ctx.save();
       if (clipW != null) { ctx.beginPath(); ctx.rect(0, 0, clipW, h); ctx.clip(); }
       ctx.strokeStyle = color; ctx.lineWidth = 1.6 * dpr; ctx.lineCap = 'round';
       ctx.beginPath();
       for (let x = 0; x <= w + period; x += period / 8) {
-        const y = midY + Math.sin(x / period * Math.PI * 2) * ampPx;
+        const y = midY + Math.sin(x / period * Math.PI * 2 + wavePhase) * ampPx;
         if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.stroke(); ctx.restore();
     };
-    drawWave('rgba(255,255,255,0.16)', null);
-    drawWave(primary, w * progress);
+    drawWave(trackCol, null);
+    drawWave(primary, px);
   } else if (state.settings.miniProgress === 'line') {
-    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillStyle = trackCol;
     ctx.fillRect(0, midY - 1 * dpr, w, 2 * dpr);
     ctx.fillStyle = primary;
-    ctx.fillRect(0, midY - 1 * dpr, w * progress, 2 * dpr);
+    ctx.fillRect(0, midY - 1 * dpr, px, 2 * dpr);
   }
 }
 function startWaveAnim() {
   if (waveAnimRaf || state.settings.miniProgress !== 'wave') return;
-  const tick = () => { if (!state.playing || state.settings.miniProgress !== 'wave') { waveAnimRaf = null; return; } drawMiniWave(); waveAnimRaf = requestAnimationFrame(tick); };
+  const tick = () => {
+    if (!state.playing || state.settings.miniProgress !== 'wave') { waveAnimRaf = null; return; }
+    wavePhase += 0.08;
+    drawMiniWave();
+    waveAnimRaf = requestAnimationFrame(tick);
+  };
   waveAnimRaf = requestAnimationFrame(tick);
 }
 function stopWaveAnim() { if (waveAnimRaf) cancelAnimationFrame(waveAnimRaf); waveAnimRaf = null; }
@@ -809,8 +827,9 @@ function prevTrack() {
 
 const seekBar = $('#seekBar');
 function updateSeek(p) {
-  if ($('#seekFill')) $('#seekFill').style.width = (p*100) + '%';
-  if ($('#seekThumb')) $('#seekThumb').style.left = (p*100) + '%';
+  const pct = (Math.max(0, Math.min(1, p)) * 100) + '%';
+  if ($('#seekFill')) $('#seekFill').style.width = pct;
+  if ($('#seekThumb')) $('#seekThumb').style.left = pct;
 }
 function seekFromEvent(e) {
   if (!seekBar) return;
@@ -818,12 +837,16 @@ function seekFromEvent(e) {
   const p = Math.max(0, Math.min(1, ((e.clientX ?? 0) - r.left) / r.width));
   if (isFinite(activeAudio.duration) && activeAudio.duration > 0) activeAudio.currentTime = p * activeAudio.duration;
   updateSeek(p);
+  if ($('#curTime') && isFinite(activeAudio.duration) && activeAudio.duration > 0) {
+    $('#curTime').textContent = fmt(p * activeAudio.duration);
+  }
 }
 if (seekBar) {
-  seekBar.addEventListener('pointerdown', e => { state.seeking = true; seekBar.setPointerCapture(e.pointerId); seekFromEvent(e); });
+  seekBar.addEventListener('pointerdown', e => { state.seeking = true; seekBar.classList.add('dragging'); seekBar.setPointerCapture(e.pointerId); seekFromEvent(e); });
   seekBar.addEventListener('pointermove', e => { if (state.seeking) seekFromEvent(e); });
-  seekBar.addEventListener('pointerup', () => { state.seeking = false; });
-  seekBar.addEventListener('pointercancel', () => { state.seeking = false; });
+  const endSeek = () => { state.seeking = false; seekBar.classList.remove('dragging'); };
+  seekBar.addEventListener('pointerup', endSeek);
+  seekBar.addEventListener('pointercancel', endSeek);
 }
 
 const volTrack = $('#volTrack');
@@ -1021,16 +1044,11 @@ async function loadRemoteLibrary(url) {
 
 function applySettings() {
   const s = state.settings, root = document.documentElement.style;
-  if (s.theme === 'light') {
-    root.setProperty('--bg','#f6f1ff'); root.setProperty('--surface','#fbf8ff'); root.setProperty('--surface-1','rgba(239,231,255,.88)');
-    root.setProperty('--surface-2','rgba(229,218,252,.88)'); root.setProperty('--surface-3','rgba(217,202,248,.9)'); root.setProperty('--surface-4','rgba(202,182,243,.92)');
-    root.setProperty('--on-surface','#1e172c'); root.setProperty('--on-surface-var','#564b6d');
-  } else {
-    root.setProperty('--bg','#000'); root.setProperty('--surface','#000'); root.setProperty('--surface-1','#14121a');
-    root.setProperty('--surface-2','#1c1826'); root.setProperty('--surface-3','#262033'); root.setProperty('--surface-4','#322a42');
-    root.setProperty('--on-surface','#fff'); root.setProperty('--on-surface-var','#a89ec0');
-  }
+  document.body.classList.toggle('theme-light', s.theme === 'light');
+  root.setProperty('--full-scrim-top', s.theme === 'light' ? 'rgba(246,241,255,.15)' : 'rgba(0,0,0,.22)');
+  root.setProperty('--full-scrim-bot', s.theme === 'light' ? 'rgba(246,241,255,.94)' : 'rgba(0,0,0,.94)');
   if (s.accentMode === 'preset') applyAccentPreset(s.accentColor);
+  else if (state.index >= 0 && state.queue[state.index]) applyAccentFromColor(state.queue[state.index].color || hashColor(state.queue[state.index].name));
   document.body.dataset.bg = s.bgStyle;
   document.body.dataset.btnShape = s.buttonShape;
   document.body.dataset.align = s.trackAlign;
@@ -1040,9 +1058,11 @@ function applySettings() {
   root.setProperty('--scrub-thick', s.scrubThick + 'px');
   root.setProperty('--font-head', FONTS[s.fontHead] || FONTS.system);
   root.setProperty('--font-lyrics', FONTS[s.fontLyrics] || FONTS.system);
-  root.setProperty('--font-time', FONTS[s.fontTime] || FONTS.system);
+  root.setProperty('--font-time', FONTS[s.fontTime] || FONTS.mono);
   if ($('#miniPlayer')) $('#miniPlayer').dataset.progress = s.miniProgress;
-  applyMiniButtons(); applySpeed(); drawMiniWave();
+  applyMiniButtons(); applySpeed();
+  if (s.miniProgress === 'wave' && state.playing) startWaveAnim(); else stopWaveAnim();
+  drawMiniWave();
 }
 function loadSettings() {
   try { Object.assign(state.settings, DEFAULT_SETTINGS, JSON.parse(localStorage.getItem('lume-settings-v4') || '{}')); } catch {}
@@ -1065,7 +1085,6 @@ const HOLD_LABELS = {
   nextBtn: 'следующий трек',
   miniNext: 'следующий трек',
   prevBtn: 'предыдущий трек',
-  lyricsToggle: 'текст песни',
   lyricsBottomBtn: 'текст песни',
   shuffleBtn: 'перемешать',
   repeatBtn: 'повтор трека',
@@ -1083,7 +1102,21 @@ function showHoldTip(text) {
   clearTimeout(holdTipTimer);
   holdTipTimer = setTimeout(() => holdTipEl?.classList.remove('show'), 1100);
 }
+function bindRangeHold(inp) {
+  if (!inp || inp.dataset.rangeHold) return;
+  inp.dataset.rangeHold = '1';
+  let timer = null;
+  const clear = () => { clearTimeout(timer); inp.classList.remove('is-holding'); };
+  inp.addEventListener('pointerdown', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => inp.classList.add('is-holding'), 280);
+  });
+  inp.addEventListener('pointerup', clear);
+  inp.addEventListener('pointercancel', clear);
+  inp.addEventListener('pointerleave', clear);
+}
 function bindPressables() {
+  document.querySelectorAll('.range').forEach(bindRangeHold);
   document.querySelectorAll('.pressable:not([data-press])').forEach(el => {
     el.dataset.press = '1';
     let holdTimer = null, held = false;
@@ -1128,7 +1161,9 @@ function bindSeg(id, key, cb) {
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b?.dataset.v) return;
     state.settings[key] = b.dataset.v;
-    applySettings(); saveSettings(); renderSettings(); if (cb) cb();
+    applySettings(); saveSettings();
+    el.querySelectorAll('button').forEach(btn => btn.classList.toggle('on', btn === b));
+    if (cb) cb();
   });
 }
 function renderSettings() {
@@ -1137,7 +1172,7 @@ function renderSettings() {
     <div class="settings-group"><div class="group-title">${esc(t('settings_appearance'))}</div><div class="card">
       <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_theme'))}</div></div>${segHtml('segTheme',[['dark','dark'],['light','light']],s.theme)}</div>
       <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_bg'))}</div></div>${segHtml('segBg',[['black','black'],['charcoal','charcoal'],['tint','tint'],['outline','outline']],s.bgStyle)}</div>
-      <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_card_rounding'))}</div><div class="setting-sub">${s.cardRounding} px</div></div><input type="range" min="0" max="32" step="2" value="${s.cardRounding}" id="setCardRound" class="range"></div>
+      <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_card_rounding'))}</div><div class="setting-sub" id="valCardRound">${s.cardRounding} px</div></div><input type="range" min="0" max="32" step="2" value="${s.cardRounding}" id="setCardRound" class="range"></div>
       <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_accent'))}</div></div>${segHtml('segAccent',[['auto','auto'],['preset','preset']],s.accentMode)}</div>
       <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_accent_color'))}</div></div><input type="color" id="accentColor" value="${s.accentColor}" style="width:44px;height:34px;border:0;background:none"></div>
     </div></div>
@@ -1145,7 +1180,7 @@ function renderSettings() {
       <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_mini_shape'))}</div></div>${segHtml('segMiniShape',[['island','island'],['full','full'],['capsule','capsule']],s.miniShape)}</div>
       <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_mini_buttons'))}</div></div>${segHtml('segMiniButtons',[['pause-next','⏸ ⏭'],['pause-prev','⏸ ⏮'],['pause-only','⏸'],['none','off']],s.miniButtons)}</div>
       <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_mini_progress'))}</div></div>${segHtml('segMiniProgress',[['line','line'],['wave','wave'],['none','off']],s.miniProgress)}</div>
-      <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_scrub_wave'))}</div><div class="setting-sub">${s.scrubWave} px</div></div><input type="range" min="0" max="10" step="1" value="${s.scrubWave}" id="setScrubWave" class="range"></div>
+      <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_scrub_wave'))}</div><div class="setting-sub" id="valScrubWave">${s.scrubWave} px</div></div><input type="range" min="0" max="10" step="1" value="${s.scrubWave}" id="setScrubWave" class="range"></div>
     </div></div>
     <div class="settings-group"><div class="group-title">${esc(t('settings_cloud'))}</div><div class="card">
       <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_cloud_url'))}</div></div><input class="input-sm" id="cloudUrlInput" value="${esc(s.cloudUrl||'')}" placeholder="https://worker.dev"></div>
@@ -1167,10 +1202,18 @@ function renderSettings() {
   bindSeg('segTheme','theme'); bindSeg('segBg','bgStyle');
   bindSeg('segAccent','accentMode',()=>{ if (s.accentMode==='preset') applyAccentPreset(s.accentColor); });
   bindSeg('segMiniShape','miniShape'); bindSeg('segMiniButtons','miniButtons'); bindSeg('segMiniProgress','miniProgress');
-  bindSeg('segLang','lang',()=>{ lang = s.lang; applyI18n(); renderAll(); });
+  bindSeg('segLang','lang',()=>{ lang = s.lang; applyI18n(); renderAll(); renderSettings(); });
   $('#accentColor')?.addEventListener('input', e => { s.accentColor = e.target.value; if (s.accentMode==='preset') applyAccentPreset(s.accentColor); saveSettings(); });
-  $('#setCardRound')?.addEventListener('input', e => { s.cardRounding = +e.target.value; applySettings(); saveSettings(); });
-  $('#setScrubWave')?.addEventListener('input', e => { s.scrubWave = +e.target.value; saveSettings(); drawMiniWave(); });
+  $('#setCardRound')?.addEventListener('input', e => {
+    s.cardRounding = +e.target.value;
+    if ($('#valCardRound')) $('#valCardRound').textContent = s.cardRounding + ' px';
+    applySettings(); saveSettings();
+  });
+  $('#setScrubWave')?.addEventListener('input', e => {
+    s.scrubWave = +e.target.value;
+    if ($('#valScrubWave')) $('#valScrubWave').textContent = s.scrubWave + ' px';
+    saveSettings(); drawMiniWave();
+  });
   $('#cloudUrlInput')?.addEventListener('input', e => { s.cloudUrl = e.target.value.trim(); saveSettings(); });
   $('#cloudIdInput')?.addEventListener('input', e => { s.cloudUserId = e.target.value.trim(); saveSettings(); });
   $('#cloudTokenInput')?.addEventListener('input', e => { s.cloudToken = e.target.value.trim(); saveSettings(); });
@@ -1230,7 +1273,6 @@ function closeFullPlayer() {
   const fp = $('#fullPlayer'); if (!fp) return;
   clearTimeout(lyricsCloseTimer);
   fp.classList.remove('open', 'lyrics-on', 'lyrics-closing');
-  $('#lyricsToggle')?.classList.remove('on');
   $('#lyricsBottomBtn')?.classList.remove('on');
   state.lyricsOn = false; stopLyricsLoop();
 }
@@ -1262,15 +1304,13 @@ function toggleLyrics() {
     state.lyricsOn = false;
     fp?.classList.remove('lyrics-on');
     fp?.classList.add('lyrics-closing');
-    $('#lyricsToggle')?.classList.remove('on');
     $('#lyricsBottomBtn')?.classList.remove('on');
     stopLyricsLoop();
-    lyricsCloseTimer = setTimeout(() => fp?.classList.remove('lyrics-closing'), 420);
+    lyricsCloseTimer = setTimeout(() => fp?.classList.remove('lyrics-closing'), 440);
   } else {
     state.lyricsOn = true;
     fp?.classList.remove('lyrics-closing');
     fp?.classList.add('lyrics-on');
-    $('#lyricsToggle')?.classList.add('on');
     $('#lyricsBottomBtn')?.classList.add('on');
     if (state.index >= 0) loadLyrics(state.queue[state.index]);
   }
@@ -1307,9 +1347,7 @@ $('#nextBtn')?.addEventListener('click', () => nextTrack(false));
 $('#prevBtn')?.addEventListener('click', prevTrack);
 $('#shuffleBtn')?.addEventListener('click', e => { state.shuffle = !state.shuffle; e.currentTarget.classList.toggle('on', state.shuffle); });
 $('#repeatBtn')?.addEventListener('click', () => { state.repeat = (state.repeat+1)%3; updateRepeatUI(); });
-$('#lyricsToggle')?.addEventListener('click', toggleLyrics);
 $('#lyricsBottomBtn')?.addEventListener('click', toggleLyrics);
-$('#closeLyrics')?.addEventListener('click', () => { if (state.lyricsOn) toggleLyrics(); });
 $('#playerMoreBtn')?.addEventListener('click', () => {
   const s = state.settings;
   $('#playerMenuBody').innerHTML = `
@@ -1325,6 +1363,7 @@ $('#playerMoreBtn')?.addEventListener('click', () => {
     const val = $('#pCfVal'); if (val) val.textContent = `${s.crossfade} s`;
     saveSettings();
   });
+  bindPressables();
   openSheet('#playerMenuSheet');
 });
 $('#closePlayerMenu')?.addEventListener('click', () => closeSheet('#playerMenuSheet'));

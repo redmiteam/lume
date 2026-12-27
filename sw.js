@@ -1,4 +1,4 @@
-const CACHE = 'lume-music-v27';
+const CACHE = 'lume-music-v28';
 const ASSETS = ['./', './index.html', './style.css', './app.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', e => {
