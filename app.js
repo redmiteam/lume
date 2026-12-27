@@ -149,6 +149,22 @@ const withTimeout = (p, ms) => Promise.race([Promise.resolve(p).catch(() => null
 const colorCss = (c) => !c ? '#333' : (typeof c === 'string' ? c : `hsl(${c.h},${c.s}%,${c.l}%)`);
 const hashColor = (str) => { let h=0; for (let i=0;i<(str||'').length;i++) h=(h*31+str.charCodeAt(i))>>>0; return { h:h%360, s:70, l:60 }; };
 
+function greetingText() {
+  const h = new Date().getHours();
+  if (h < 5)  return t('greeting_night');
+  if (h < 12) return t('greeting_morning');
+  if (h < 18) return t('greeting_day');
+  return t('greeting_evening');
+}
+
+function monthLabel(ts) {
+  const d = new Date(ts), now = new Date();
+  if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth())
+    return lang === 'ru' ? 'В этом месяце' : 'This month';
+  return d.toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-US',
+    { month: 'long', year: 'numeric' });
+}
+
 let toastTimer;
 function showToast(msg) {
   const el = $('#toast'); if (!el) return;
@@ -176,9 +192,6 @@ const probeDuration = (url) => new Promise(res => {
 
 async function fetchJSON(url, opts) {
   try { const r = await fetch(url, opts); if (!r.ok) return null; return await r.json(); } catch { return null; }
-}
-async function fetchText(url) {
-  try { const r = await fetch(url); if (!r.ok) return null; return await r.text(); } catch { return null; }
 }
 const CORS_PROXIES = [
   u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u),
@@ -278,10 +291,6 @@ const dbAudioClear = () => new Promise(r => {
   if (!db) return r();
   try { const q = db.transaction('audio', 'readwrite').objectStore('audio').clear(); q.onsuccess = () => r(); q.onerror = () => r(); } catch { r(); }
 });
-const dbAudioDelete = (id) => new Promise(r => {
-  if (!db) return r();
-  try { const q = db.transaction('audio', 'readwrite').objectStore('audio').delete(id); q.onsuccess = () => r(); q.onerror = () => r(); } catch { r(); }
-});
 
 async function migrateOld() {
   try {
@@ -309,7 +318,7 @@ async function migrateOld() {
   } catch {}
 }
 
-/* ===== AUDIO GRAPH (all three routed) ===== */
+/* ===== AUDIO GRAPH ===== */
 let audioCtx, srcA, srcB, srcOnline, gainA, gainB, gainOnline, eqFilters=[], masterGain;
 let audioReady = false;
 function ensureAudioGraph() {
@@ -352,23 +361,31 @@ function resumeCtx() { if (audioCtx && audioCtx.state === 'suspended') audioCtx.
 
 /* ===== CROSSFADE WITH TOKEN ===== */
 let crossfadeToken = 0;
-function switchTrack(track) {
+async function switchTrack(track) {
   if (!track) return;
   const old = activeAudio;
   const cf = state.settings.crossfade || 0;
+  ensureAudioGraph();
+  resumeCtx();
+
   if (track.online) {
     try { old.pause(); } catch {}
-    ensureAudioGraph();
     onlineAudio.src = track.url;
     onlineAudio.volume = 1;
     activeAudio = onlineAudio;
     applySpeed();
-    resumeCtx();
-    onlineAudio.play().catch(()=>{});
-    state.playing = true;
+    try {
+      await onlineAudio.play();
+      state.playing = true;
+    } catch {
+      resumeCtx();
+      try { await onlineAudio.play(); state.playing = true; }
+      catch { state.playing = false; showToast(t('toast_stream')); }
+    }
+    updatePlayUI();
     return;
   }
-  ensureAudioGraph();
+
   const oldLocal = activeLocal;
   const next = inactiveLocal;
   next.src = track.url; next.volume = 1;
@@ -396,9 +413,15 @@ function switchTrack(track) {
     try { old.pause(); } catch {}
   }
   activeLocal = next; inactiveLocal = oldLocal; activeAudio = next;
-  resumeCtx();
-  next.play().catch(()=>{});
-  state.playing = true;
+  try {
+    await next.play();
+    state.playing = true;
+  } catch {
+    resumeCtx();
+    try { await next.play(); state.playing = true; }
+    catch { state.playing = false; showToast(t('toast_stream')); }
+  }
+  updatePlayUI();
   if (doCrossfade) {
     setTimeout(() => { if (crossfadeToken === token) { try { old.pause(); } catch {} } }, cf * 1000 + 100);
   }
@@ -421,7 +444,6 @@ const parseLRC = (lrc) => {
 };
 
 async function lyricsLRCLIB(track) {
-  // Try /api/get first with exact params if duration known
   if (track.duration) {
     const p = new URLSearchParams({
       track_name: track.name, artist_name: track.artists || '',
@@ -431,7 +453,6 @@ async function lyricsLRCLIB(track) {
     if (data?.syncedLyrics) return { synced:true, lines: parseLRC(data.syncedLyrics), provider:'LRCLIB' };
     if (data?.plainLyrics) return { synced:false, lines: data.plainLyrics.split('\n').map(text=>({t:null,text})), provider:'LRCLIB' };
   }
-  // Fallback to /api/search
   const p = new URLSearchParams({ track_name: track.name, artist_name: track.artists || '' });
   if (track.album) p.set('album_name', track.album);
   const arr = await withTimeout(fetchJSONProxy('https://lrclib.net/api/search?' + p.toString()), 7000);
@@ -475,7 +496,8 @@ function startLyricsLoop() {
   const lines = state.lyrics.lines;
   const tick = () => {
     if (!state.lyricsOn || !state.lyrics?.synced || !lyricsState) { lyricsRaf = null; return; }
-    const time = (activeAudio.currentTime || 0);
+    const tr = state.queue[state.index];
+    const time = (activeAudio.currentTime || 0) + (tr?.lyricsOffset || 0);
     let idx = -1;
     for (let i = 0; i < lines.length; i++) {
       if (lines[i].t <= time) idx = i; else break;
@@ -511,6 +533,13 @@ function renderLyrics(msg) {
   if (!el || !view) return;
   stopLyricsLoop();
   lyricsState = null;
+  if (msg === t('lyrics_loading')) {
+    el.innerHTML = `<div class="lyric-skel">${
+      Array.from({length: 7}, () => '<div class="lyric-skel-line"></div>').join('')
+    }</div>`;
+    view.classList.remove('synced'); view.classList.add('unsynced');
+    return;
+  }
   if (msg) {
     el.innerHTML = `<div class="lyric-empty">${esc(msg)}</div>`;
     view.classList.remove('synced'); view.classList.add('unsynced');
@@ -530,19 +559,19 @@ function renderLyrics(msg) {
   view.classList.toggle('synced', synced);
   view.classList.toggle('unsynced', !synced);
   el.style.transform = 'translate3d(0,0,0)';
-  // wait two frames so layout settles
-  requestAnimationFrame(() => requestAnimationFrame(() => {
+  requestAnimationFrame(async () => {
+    if (document.fonts?.ready) { try { await document.fonts.ready; } catch {} }
     const els = [...el.querySelectorAll('.lyric-line')];
     const offsets = els.map(e => ({ top: e.offsetTop, height: e.offsetHeight }));
     lyricsState = { els, offsets, active: -1 };
     if (synced) {
-      els.forEach((node, i) => node.addEventListener('click', () => {
+      els.forEach((node) => node.addEventListener('click', () => {
         const tt = parseFloat(node.dataset.t);
         if (!isNaN(tt) && activeAudio.duration) activeAudio.currentTime = tt;
       }));
       if (state.lyricsOn) startLyricsLoop();
     }
-  }));
+  });
 }
 
 async function loadLyrics(track, force) {
@@ -663,9 +692,7 @@ function getQuality(tr) {
   const name = tr.fileName || '';
   const ext = name.split('.').pop().toUpperCase();
   const lossless = ['FLAC','WAV','ALAC','AIFF'].includes(ext);
-  const br = tr.bitrate || null;
-  const sr = tr.sampleRate || null;
-  return { ext, lossless, bitrate: br, sampleRate: sr };
+  return { ext, lossless, bitrate: tr.bitrate || null, sampleRate: tr.sampleRate || null };
 }
 function estimateBitrate(sizeBytes, duration) {
   if (!sizeBytes || !duration) return null;
@@ -753,7 +780,10 @@ function qualityBadgeFull(tr) {
   return null;
 }
 
-function renderAll() { renderHome(); renderLibrary(); }
+function renderAll() {
+  try { renderHome(); } catch (e) { console.error('renderHome', e); }
+  try { renderLibrary(); } catch (e) { console.error('renderLibrary', e); }
+}
 
 /* ===== MINI PLAYER ===== */
 function updatePlayUI() {
@@ -821,12 +851,12 @@ function updateNowPlaying() {
 let waveAnimRaf = null;
 function drawMiniWave() {
   const canvas = $('#miniWave'); if (!canvas) return;
-  const mini = $('#miniPlayer'); if (!mini) return;
   const progress = activeAudio.duration ? activeAudio.currentTime / activeAudio.duration : 0;
   const amp = state.settings.scrubWave || 6;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const w = canvas.clientWidth * dpr;
   const h = canvas.clientHeight * dpr;
+  if (!w || !h) return;
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, w, h);
@@ -873,22 +903,21 @@ async function playIndex(i) {
   const tr = state.queue[i]; if(!tr) return;
   const token = ++playToken;
   state.index = i;
+
+  ensureAudioGraph();
+  resumeCtx();
   updateNowPlaying();
+
   if (tr.online) {
-    if (tr.ytId && !tr.url) {
-      const u = await resolveYouTube(tr.ytId);
-      if (token !== playToken) return;
-      if (!u) { showToast(t('toast_stream')); return; }
-      tr.url = u;
-    } else if (tr.iaId && !tr.url) {
-      const u = await resolveArchive(tr.iaId);
+    if (!tr.url) {
+      let u = null;
+      if (tr.ytId)      u = await resolveYouTube(tr.ytId);
+      else if (tr.iaId) u = await resolveArchive(tr.iaId);
       if (token !== playToken) return;
       if (!u) { showToast(t('toast_stream')); return; }
       tr.url = u;
     }
-    if (!tr.url) { showToast(t('toast_stream')); return; }
   } else {
-    // Load audio from IDB if not in memory
     if (!tr.url && tr.id) {
       const a = await dbAudioGet(tr.id);
       if (a?.data) {
@@ -899,7 +928,9 @@ async function playIndex(i) {
     }
     if (!tr.url) { showToast(t('toast_stream')); return; }
   }
-  switchTrack(tr);
+
+  await switchTrack(tr);
+
   if (state.settings.accentMode === 'auto') {
     if (tr.color) applyAccentFromColor(tr.color);
     else applyAccentFromColor(hashColor(tr.name + (tr.artists||'')));
@@ -916,9 +947,19 @@ async function playIndex(i) {
 function togglePlay() {
   if (state.index < 0) return;
   ensureAudioGraph();
-  if (activeAudio.paused) { resumeCtx(); activeAudio.play().catch(()=>{}); state.playing = true; startWaveAnim(); }
-  else { activeAudio.pause(); state.playing = false; stopWaveAnim(); }
-  updateNowPlaying();
+  resumeCtx();
+  if (activeAudio.paused) {
+    activeAudio.play().then(() => {
+      state.playing = true; startWaveAnim(); updatePlayUI();
+    }).catch(() => {
+      state.playing = false; updatePlayUI(); showToast(t('toast_stream'));
+    });
+  } else {
+    activeAudio.pause();
+    state.playing = false;
+    stopWaveAnim();
+    updatePlayUI();
+  }
   applySpeed();
 }
 function nextTrack(auto) {
@@ -953,7 +994,7 @@ function seekFromEvent(e) {
   const r=seekBar.getBoundingClientRect();
   const x=(e.clientX ?? (e.touches && e.touches[0] ? e.touches[0].clientX : 0)) - r.left;
   const p=Math.max(0,Math.min(1,x/r.width));
-  if(activeAudio.duration) activeAudio.currentTime = p*activeAudio.duration;
+  if(isFinite(activeAudio.duration) && activeAudio.duration > 0) activeAudio.currentTime = p*activeAudio.duration;
   updateSeek(p);
 }
 if(seekBar){
@@ -982,18 +1023,29 @@ function attachAudio(a) {
   });
   a.addEventListener('timeupdate', ()=>{
     if(a!==activeAudio) return;
-    if(!state.seeking && a.duration){
-      updateSeek(a.currentTime/a.duration);
-      const ct=$('#curTime'); if(ct) ct.textContent=fmt(a.currentTime);
+    if(!state.seeking && isFinite(a.duration) && a.duration > 0){
+      updateSeek(a.currentTime / a.duration);
+      const ct=$('#curTime'); if(ct) ct.textContent = fmt(a.currentTime);
     }
     drawMiniWave();
+  });
+  a.addEventListener('error', () => {
+    if (a !== activeAudio) return;
+    state.playing = false;
+    updatePlayUI();
+    stopWaveAnim();
+    showToast(t('toast_stream'));
+  });
+  a.addEventListener('stalled', () => {
+    if (a === activeAudio) console.warn('audio stalled');
   });
 }
 [audioA,audioB,onlineAudio].forEach(attachAudio);
 
 function sanitizeMeta(tr) {
   const m = { ...tr };
-  delete m.blob; delete m.url; delete m.data; delete m._duration;
+  delete m.blob; delete m.data; delete m._duration;
+  if (!tr.online) delete m.url;
   return m;
 }
 
@@ -1035,21 +1087,8 @@ $('#fileInput')?.addEventListener('change', async (e) => {
         mime: file.type || 'audio/mpeg',
         fileName: file.name, addedAt: Date.now()
       };
-      // Save metadata first (small, reliable)
-      try {
-        await dbMetaPut(meta);
-      } catch (err) {
-        console.error('meta put failed', err);
-        showToast(t('toast_quota'));
-      }
-      // Save audio separately
-      try {
-        await dbAudioPut({ id, data, mime: meta.mime, fileName: meta.fileName });
-      } catch (err) {
-        console.error('audio put failed', err);
-        showToast(t('toast_quota'));
-      }
-      // Add to memory
+      try { await dbMetaPut(meta); } catch (err) { console.error('meta put failed', err); showToast(t('toast_quota')); }
+      try { await dbAudioPut({ id, data, mime: meta.mime, fileName: meta.fileName }); } catch (err) { console.error('audio put failed', err); showToast(t('toast_quota')); }
       const track = { ...meta, blob: file, url };
       state.library.unshift(track);
       renderAll();
@@ -1101,9 +1140,15 @@ async function addOnlineItem(item, btn) {
     url: item.url||null, online: true, source: item.source||'Stream',
     iaId: item.iaId||null, ytId: item.ytId||null, addedAt: Date.now()
   };
+  if (!track.url) {
+    try {
+      if (track.ytId) track.url = await resolveYouTube(track.ytId) || null;
+      else if (track.iaId) track.url = await resolveArchive(track.iaId) || null;
+    } catch {}
+  }
   state.library.unshift(track);
   renderAll();
-  if (btn) btn.textContent = '...';
+  if (btn) { btn.textContent = '...'; btn.classList.add('in'); }
   try { await dbMetaPut(sanitizeMeta(track)); } catch {}
   if (track.cover) {
     colorFrom(track.cover).then(async c => {
@@ -1141,11 +1186,11 @@ async function doSearch() {
   const items=[];
   (itRes||[]).forEach(r=>{ if(r.previewUrl && r.trackName) items.push({
     name:r.trackName, artists:r.artistName, album:r.collectionName, duration:30,
-    cover:r.artworkUrl100?.replace('100x100bb','600x600bb'), url:r.previewUrl, source:'iTunes'
+    cover:r.artworkUrl100?.replace('100x100bb','600x600bb'), url:r.previewUrl, source:'iTunes', online:true
   });});
   (dzRes||[]).forEach(r=>{ if(r.preview && r.title) items.push({
     name:r.title, artists:r.artist?.name||'', album:r.album?.title||'', duration:30,
-    cover:r.album?.cover_xl, url:r.preview, source:'Deezer'
+    cover:r.album?.cover_xl, url:r.preview, source:'Deezer', online:true
   });});
   (arRes||[]).forEach(x=>items.push(x));
   (raRes||[]).forEach(x=>items.push(x));
@@ -1156,6 +1201,9 @@ async function doSearch() {
     if(seen.has(k)) return false; seen.add(k); return true;
   });
   if(!unique.length){ el.innerHTML=`<div class="empty-mini">${esc(t('search_nothing'))}</div>`; return; }
+  const inLib = (x) => state.library.some(l =>
+    l.name === x.name && l.artists === (x.artists||'') && (l.source||'') === (x.source||'')
+  );
   el.innerHTML = unique.map((x,i)=>`
     <div class="search-item" data-i="${i}">
       <div class="search-item-cover">${x.cover?`<img src="${x.cover}" alt="" loading="lazy">`:''}</div>
@@ -1163,7 +1211,7 @@ async function doSearch() {
         <div class="search-item-name">${esc(x.name)}</div>
         <div class="search-item-artist">${esc(x.artists||'—')} · ${esc(x.source)}</div>
       </div>
-      <button class="search-add" data-add="${i}">+</button>
+      <button class="search-add ${inLib(x)?'in':''}" data-add="${i}">${inLib(x)?'✓':'+'}</button>
     </div>`).join('');
   el.querySelectorAll('.search-item').forEach(item=>{
     item.addEventListener('click', e=>{
@@ -1185,11 +1233,11 @@ async function doSearch() {
 async function cloudPush() {
   const s = state.settings;
   if (!s.cloudUrl || !s.cloudUserId) { showToast(t('toast_error')); return; }
-  const tracks = state.library.map(t => ({
-    name: t.name, artists: t.artists, album: t.album, cover: t.cover,
-    duration: t.duration, color: t.color, addedAt: t.addedAt,
-    url: t.online ? t.url : null, online: !!t.online,
-    source: t.source || null, iaId: t.iaId || null, ytId: t.ytId || null
+  const tracks = state.library.map(tr => ({
+    name: tr.name, artists: tr.artists, album: tr.album, cover: tr.cover,
+    duration: tr.duration, color: tr.color, addedAt: tr.addedAt,
+    url: tr.online ? tr.url : null, online: !!tr.online,
+    source: tr.source || null, iaId: tr.iaId || null, ytId: tr.ytId || null
   }));
   try {
     const res = await fetch(`${s.cloudUrl.replace(/\/$/, '')}/library/${encodeURIComponent(s.cloudUserId)}`, {
@@ -1217,9 +1265,7 @@ async function cloudPull() {
     let added = 0;
     for (const tr of tracks) {
       if (!tr?.name) continue;
-      // dedupe by name+artists
-      const exists = state.library.some(l => l.name === tr.name && l.artists === tr.artists);
-      if (exists) continue;
+      if (state.library.some(l => l.name === tr.name && l.artists === tr.artists)) continue;
       const track = {
         id: uid(), name: tr.name, artists: tr.artists||'', album: tr.album||'',
         duration: tr.duration||0, cover: tr.cover||null,
@@ -1238,11 +1284,11 @@ async function cloudPull() {
 
 /* ===== EXPORT / IMPORT LIBRARY ===== */
 function exportLibrary() {
-  const data = state.library.map(t => ({
-    name: t.name, artists: t.artists, album: t.album, cover: t.cover,
-    duration: t.duration, color: t.color, addedAt: t.addedAt,
-    url: t.online ? t.url : null, online: !!t.online,
-    source: t.source || null, iaId: t.iaId || null, ytId: t.ytId || null
+  const data = state.library.map(tr => ({
+    name: tr.name, artists: tr.artists, album: tr.album, cover: tr.cover,
+    duration: tr.duration, color: tr.color, addedAt: tr.addedAt,
+    url: tr.online ? tr.url : null, online: !!tr.online,
+    source: tr.source || null, iaId: tr.iaId || null, ytId: tr.ytId || null
   }));
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -1306,7 +1352,6 @@ async function loadRemoteLibrary(url) {
 function applySettings() {
   const s = state.settings;
   const root = document.documentElement.style;
-  // Theme
   if (s.theme === 'light') {
     root.setProperty('--bg', '#fef7ff'); root.setProperty('--surface', '#fef7ff');
     root.setProperty('--surface-2', '#f3edf7'); root.setProperty('--surface-3', '#ece6f0'); root.setProperty('--surface-4', '#e6e0e9');
@@ -1321,19 +1366,18 @@ function applySettings() {
     root.setProperty('--on-surface', '#e6e0e9'); root.setProperty('--on-surface-var', '#cac4d0'); root.setProperty('--outline', '#49454f');
   }
   if (s.accentMode === 'preset') applyAccentPreset(s.accentColor);
-  
+
   document.body.dataset.bg = s.bgStyle;
   document.body.dataset.btnShape = s.buttonShape;
   document.body.dataset.align = s.trackAlign;
   document.body.dataset.lyricColor = s.activeLyric;
   document.body.dataset.scrubThumb = s.scrubThumb;
   document.body.dataset.miniShape = s.miniShape;
-  
+
   root.setProperty('--card-r', s.cardRounding + 'px');
   root.setProperty('--scrub-thick', s.scrubThick + 'px');
-  root.setProperty('--scrub-thumb-size', s.scrubThumb === 'bar' ? '20px' : s.scrubThumb === 'capsule' ? '16px' : '16px');
-  
-  // Fonts
+  root.setProperty('--scrub-thumb-size', '16px');
+
   root.setProperty('--font-head', FONTS[s.fontHead] || FONTS.system);
   root.setProperty('--font-head-style', s.fontHeadItalic ? 'italic' : 'normal');
   root.setProperty('--font-head-weight', s.fontHeadBold ? '700' : '400');
@@ -1343,16 +1387,13 @@ function applySettings() {
   root.setProperty('--font-time', FONTS[s.fontTime] || FONTS.system);
   root.setProperty('--font-time-style', s.fontTimeItalic ? 'italic' : 'normal');
   root.setProperty('--font-time-weight', s.fontTimeBold ? '700' : '400');
-  
-  // Lyrics size
+
   const sizes = { small: 17, medium: 21, large: 25 };
   document.querySelectorAll('.lyric-line').forEach(el => el.style.fontSize = (sizes[s.lyricsSize] || 21) + 'px');
-  
-  // Mini player
+
   const mini = $('#miniPlayer');
   if (mini) mini.dataset.progress = s.miniProgress;
-  
-  // Active lyric glow
+
   if (s.activeLyric === 'glow') {
     root.setProperty('--lyric-active-color', '#fff');
     root.setProperty('--lyric-active-shadow', `0 0 14px var(--primary),0 0 34px color-mix(in srgb,var(--primary) 70%,transparent)`);
@@ -1384,7 +1425,6 @@ function savePlaybackState() {
     }));
   } catch {}
 }
-
 function applyI18n() {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
@@ -1639,7 +1679,6 @@ function renderSettings() {
     <div class="about">lume · Material You 3</div>
   `;
 
-  // Bind segments
   bindSeg('segTheme', 'theme');
   bindSeg('segBg', 'bgStyle');
   bindSeg('segAccent', 'accentMode', () => {
@@ -1656,14 +1695,12 @@ function renderSettings() {
   bindSeg('segQualityBadge', 'qualityBadge', () => renderAll());
   bindSeg('segLang', 'lang', () => { lang = state.settings.lang; applyI18n(); renderAll(); });
 
-  // Color accent
   $('#accentColor')?.addEventListener('input', e => {
     state.settings.accentColor = e.target.value;
     if (state.settings.accentMode === 'preset') applyAccentPreset(state.settings.accentColor);
     saveSettings();
   });
 
-  // Ranges
   $('#setCardRound')?.addEventListener('input', e => {
     state.settings.cardRounding = +e.target.value;
     const v = $('#cardRoundVal'); if (v) v.textContent = state.settings.cardRounding;
@@ -1695,56 +1732,22 @@ function renderSettings() {
     applySpeed(); saveSettings();
   });
 
-  // Fonts
-  $('#selFontHead')?.addEventListener('change', e => {
-    state.settings.fontHead = e.target.value; applySettings(); saveSettings();
-  });
-  $('#selFontLyrics')?.addEventListener('change', e => {
-    state.settings.fontLyrics = e.target.value; applySettings(); saveSettings();
-  });
-  $('#selFontTime')?.addEventListener('change', e => {
-    state.settings.fontTime = e.target.value; applySettings(); saveSettings();
-  });
-  $('#btnHeadBold')?.addEventListener('click', e => {
-    state.settings.fontHeadBold = !state.settings.fontHeadBold;
-    e.currentTarget.classList.toggle('on', state.settings.fontHeadBold);
-    applySettings(); saveSettings();
-  });
-  $('#btnHeadItalic')?.addEventListener('click', e => {
-    state.settings.fontHeadItalic = !state.settings.fontHeadItalic;
-    e.currentTarget.classList.toggle('on', state.settings.fontHeadItalic);
-    applySettings(); saveSettings();
-  });
-  $('#btnLyricsBold')?.addEventListener('click', e => {
-    state.settings.fontLyricsBold = !state.settings.fontLyricsBold;
-    e.currentTarget.classList.toggle('on', state.settings.fontLyricsBold);
-    applySettings(); saveSettings();
-  });
-  $('#btnLyricsItalic')?.addEventListener('click', e => {
-    state.settings.fontLyricsItalic = !state.settings.fontLyricsItalic;
-    e.currentTarget.classList.toggle('on', state.settings.fontLyricsItalic);
-    applySettings(); saveSettings();
-  });
-  $('#btnTimeBold')?.addEventListener('click', e => {
-    state.settings.fontTimeBold = !state.settings.fontTimeBold;
-    e.currentTarget.classList.toggle('on', state.settings.fontTimeBold);
-    applySettings(); saveSettings();
-  });
-  $('#btnTimeItalic')?.addEventListener('click', e => {
-    state.settings.fontTimeItalic = !state.settings.fontTimeItalic;
-    e.currentTarget.classList.toggle('on', state.settings.fontTimeItalic);
-    applySettings(); saveSettings();
-  });
+  $('#selFontHead')?.addEventListener('change', e => { state.settings.fontHead = e.target.value; applySettings(); saveSettings(); });
+  $('#selFontLyrics')?.addEventListener('change', e => { state.settings.fontLyrics = e.target.value; applySettings(); saveSettings(); });
+  $('#selFontTime')?.addEventListener('change', e => { state.settings.fontTime = e.target.value; applySettings(); saveSettings(); });
+  $('#btnHeadBold')?.addEventListener('click', e => { state.settings.fontHeadBold = !state.settings.fontHeadBold; e.currentTarget.classList.toggle('on', state.settings.fontHeadBold); applySettings(); saveSettings(); });
+  $('#btnHeadItalic')?.addEventListener('click', e => { state.settings.fontHeadItalic = !state.settings.fontHeadItalic; e.currentTarget.classList.toggle('on', state.settings.fontHeadItalic); applySettings(); saveSettings(); });
+  $('#btnLyricsBold')?.addEventListener('click', e => { state.settings.fontLyricsBold = !state.settings.fontLyricsBold; e.currentTarget.classList.toggle('on', state.settings.fontLyricsBold); applySettings(); saveSettings(); });
+  $('#btnLyricsItalic')?.addEventListener('click', e => { state.settings.fontLyricsItalic = !state.settings.fontLyricsItalic; e.currentTarget.classList.toggle('on', state.settings.fontLyricsItalic); applySettings(); saveSettings(); });
+  $('#btnTimeBold')?.addEventListener('click', e => { state.settings.fontTimeBold = !state.settings.fontTimeBold; e.currentTarget.classList.toggle('on', state.settings.fontTimeBold); applySettings(); saveSettings(); });
+  $('#btnTimeItalic')?.addEventListener('click', e => { state.settings.fontTimeItalic = !state.settings.fontTimeItalic; e.currentTarget.classList.toggle('on', state.settings.fontTimeItalic); applySettings(); saveSettings(); });
 
-  // Actions
   $('#openEqRow')?.addEventListener('click', openEq);
   $('#exportLibRow')?.addEventListener('click', exportLibrary);
   $('#importLibRow')?.addEventListener('click', importLibrary);
   $('#clearLibRow')?.addEventListener('click', async () => {
     if (!confirm(t('confirm_clear'))) return;
-    try {
-      await dbMetaClear(); await dbAudioClear();
-    } catch {}
+    try { await dbMetaClear(); await dbAudioClear(); } catch {}
     state.library = []; state.queue = []; state.index = -1;
     activeAudio.pause(); onlineAudio.pause();
     stopLyricsLoop(); stopWaveAnim();
@@ -1754,7 +1757,6 @@ function renderSettings() {
     showToast(t('toast_cleared'));
   });
 
-  // Cloud
   $('#cloudUrlInput')?.addEventListener('input', e => { state.settings.cloudUrl = e.target.value.trim(); saveSettings(); });
   $('#cloudIdInput')?.addEventListener('input', e => { state.settings.cloudUserId = e.target.value.trim(); saveSettings(); });
   $('#cloudTokenInput')?.addEventListener('input', e => { state.settings.cloudToken = e.target.value.trim(); saveSettings(); });
@@ -1824,10 +1826,6 @@ function openPlayerMenu() {
       <div class="setting-text"><div class="setting-label">${esc(t('settings_pitch'))}</div></div>
       <div class="switch ${s.pitchWithSpeed?'on':''}" id="pSetPitch"></div>
     </div>
-    <div class="setting-row clickable" id="pOpenEq">
-      <div class="setting-text"><div class="setting-label">${esc(t('settings_eq'))}</div></div>
-      <svg class="ic chev" viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
-    </div>
     <div class="setting-row">
       <div class="setting-text"><div class="setting-label">${esc(t('settings_crossfade'))}</div><div class="setting-sub"><span id="pCfVal">${s.crossfade}</span> ${esc(t('settings_crossfade_sub'))}</div></div>
       <input type="range" min="0" max="12" step="1" value="${s.crossfade}" id="pSetCrossfade" class="range">
@@ -1835,7 +1833,6 @@ function openPlayerMenu() {
   `;
   $('#pSetSpeed')?.addEventListener('input', e => { s.speed = +e.target.value; const v = $('#pSpeedVal'); if (v) v.textContent = s.speed; applySpeed(); saveSettings(); });
   $('#pSetPitch')?.addEventListener('click', e => { s.pitchWithSpeed = !s.pitchWithSpeed; e.currentTarget.classList.toggle('on', s.pitchWithSpeed); applySpeed(); saveSettings(); });
-  $('#pOpenEq')?.addEventListener('click', () => { closePlayerMenu(); setTimeout(openEq, 350); });
   $('#pSetCrossfade')?.addEventListener('input', e => { s.crossfade = +e.target.value; const v = $('#pCfVal'); if (v) v.textContent = s.crossfade; saveSettings(); });
   const ps = $('#playerMenuSheet'), bd = $('#sheetBackdrop');
   if (!ps || !bd) return;
@@ -1893,15 +1890,17 @@ setInterval(() => {
 
 /* ===== NAVIGATION ===== */
 let activeTab = 'home';
+let navRO = null;
 function updateNavIndicator(tab = activeTab) {
   const nav = $('#bottomNav'), ind = $('#navIndicator');
   if (!nav || !ind) return;
   const btn = nav.querySelector(`.nav-item[data-tab="${tab}"]`);
-  if (!btn) return;
-  const nr = nav.getBoundingClientRect(), br = btn.getBoundingClientRect();
-  if (!br.width) return;
+  if (!btn || !btn.offsetWidth) return;
+  const nr = nav.getBoundingClientRect();
+  const br = btn.getBoundingClientRect();
+  const pad = parseFloat(getComputedStyle(nav).paddingLeft) || 0;
   ind.style.width = br.width + 'px';
-  ind.style.transform = `translateX(${br.left - nr.left - 6}px)`;
+  ind.style.transform = `translate3d(${br.left - nr.left - pad}px,0,0)`;
 }
 function showPage(tab) {
   activeTab = tab;
@@ -1911,13 +1910,16 @@ function showPage(tab) {
   if (tab === 'home') renderHome();
   if (tab === 'library') renderLibrary();
   if (tab === 'settings') renderSettings();
-  requestAnimationFrame(() => updateNavIndicator(tab));
+  requestAnimationFrame(() => {
+    updateNavIndicator(tab);
+    requestAnimationFrame(() => updateNavIndicator(tab));
+  });
 }
 document.querySelectorAll('.nav-item').forEach(n => n.addEventListener('click', () => showPage(n.dataset.tab)));
 window.addEventListener('resize', () => updateNavIndicator());
 window.addEventListener('orientationchange', () => setTimeout(() => updateNavIndicator(), 150));
 
-/* ===== FULL PLAYER ANIMATION (FLIP + spring) ===== */
+/* ===== FULL PLAYER ANIMATION ===== */
 let fullOpen = false;
 function openFullPlayer() {
   const fp = $('#fullPlayer'); if (!fp || fp.classList.contains('open')) return;
@@ -1936,14 +1938,17 @@ function openFullPlayer() {
       { transform: `translate(${dx}px,${dy}px) scale(${sx},${sy})`, opacity: 0, borderRadius: '26px' },
       { transform: 'translate(0,0) scale(1,1)', opacity: 1, borderRadius: '0px' }
     ], { duration: 520, easing: 'cubic-bezier(.22,.9,.2,1)', fill: 'both' });
-    a.onfinish = () => { a.cancel(); fp.style.transform = ''; fp.style.opacity = ''; fp.style.borderRadius = ''; };
+    a.onfinish = () => {
+      fp.style.transform = ''; fp.style.opacity = ''; fp.style.borderRadius = '';
+      a.cancel();
+    };
   }
   if (miniVisible && mini.animate) {
     const ma = mini.animate([
       { transform: 'translateY(0) scale(1)', opacity: 1 },
       { transform: 'translateY(30px) scale(.9)', opacity: 0 }
     ], { duration: 280, easing: 'cubic-bezier(.2,0,0,1)', fill: 'both' });
-    ma.onfinish = () => { ma.cancel(); mini.style.transform = ''; mini.style.opacity = ''; };
+    ma.onfinish = () => { mini.style.transform = ''; mini.style.opacity = ''; ma.cancel(); };
   }
 }
 function closeFullPlayer() {
@@ -1962,14 +1967,14 @@ function closeFullPlayer() {
       { transform: 'translate(0,0) scale(1,1)', opacity: 1, borderRadius: '0px' },
       { transform: `translate(${dx}px,${dy}px) scale(${sx},${sy})`, opacity: 0, borderRadius: '26px' }
     ], { duration: 420, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'both' });
-    a.onfinish = () => { a.cancel(); finish(); };
+    a.onfinish = () => { finish(); a.cancel(); };
   } else finish();
   if (miniVisible && mini.animate) {
     const ma = mini.animate([
       { transform: 'translateY(30px) scale(.9)', opacity: 0 },
       { transform: 'translateY(0) scale(1)', opacity: 1 }
     ], { duration: 380, delay: 120, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'both' });
-    ma.onfinish = () => { ma.cancel(); mini.style.transform = ''; mini.style.opacity = ''; };
+    ma.onfinish = () => { mini.style.transform = ''; mini.style.opacity = ''; ma.cancel(); };
   }
   state.lyricsOn = false;
   $('#fullPlayer')?.classList.remove('lyrics-on');
@@ -2076,12 +2081,11 @@ async function restorePlayback() {
   try {
     const saved = JSON.parse(localStorage.getItem('lume-playback') || 'null');
     if (!saved?.trackId) return;
-    const idx = state.library.findIndex(t => t.id === saved.trackId);
+    const idx = state.library.findIndex(tr => tr.id === saved.trackId);
     if (idx < 0) return;
     state.queue = state.library.slice();
     state.index = idx;
     updateNowPlaying();
-    // don't auto-play — browsers block autoplay. Load the source and seek.
     const tr = state.queue[idx];
     if (!tr.online && tr.id) {
       const a = await dbAudioGet(tr.id);
@@ -2109,9 +2113,8 @@ async function restorePlayback() {
 
 /* ===== INIT ===== */
 (async () => {
-  // Request persistent storage (helps prevent eviction on iOS)
   try { if (navigator.storage?.persist) await navigator.storage.persist(); } catch {}
-  
+
   loadSettings();
   lang = state.settings.lang || 'ru';
   applyI18n();
@@ -2120,15 +2123,12 @@ async function restorePlayback() {
   updateRepeatUI();
   updatePlayUI();
   applyMiniButtons();
-  
-  // Open DB and load tracks
+
   try {
     db = await openDB();
     await migrateOld();
     const metas = await dbMetaAll();
-    // Sort by addedAt desc
     metas.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
-    // Hydrate each meta with audio (in parallel, but cap concurrency)
     const concurrency = 6;
     let i = 0;
     while (i < metas.length) {
@@ -2153,11 +2153,15 @@ async function restorePlayback() {
     console.error('DB init failed', e);
     showToast(t('toast_error'));
   }
-  
+
   renderAll();
+  if (window.ResizeObserver) {
+    navRO = new ResizeObserver(() => updateNavIndicator());
+    const nav = $('#bottomNav'); if (nav) navRO.observe(nav);
+  }
   requestAnimationFrame(() => updateNavIndicator(activeTab));
   await restorePlayback();
-  
+
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
