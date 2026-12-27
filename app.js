@@ -79,7 +79,7 @@ const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.ru[k] || k;
 const DEFAULT_SETTINGS = {
   theme: 'dark', accentMode: 'auto', accentColor: '#d8c7ff',
   bgStyle: 'charcoal', cardRounding: 22,
-  buttonShape: 'pill', trackAlign: 'center',
+  buttonShape: 'pill', trackAlign: 'left',
   fontHead: 'system', fontHeadItalic: false, fontHeadBold: true,
   fontLyrics: 'system', fontLyricsItalic: false, fontLyricsBold: true,
   fontTime: 'mono', fontTimeItalic: false, fontTimeBold: true,
@@ -204,14 +204,14 @@ function applyAccentFromColor(c) {
   document.documentElement.style.setProperty('--primary-container', `hsl(${col.h},${Math.round(col.s*.55)}%,${Math.round(col.l*.42)}%)`);
   document.documentElement.style.setProperty('--on-primary', `hsl(${col.h},${Math.round(col.s*.6)}%,${Math.round(col.l*.22)}%)`);
   document.documentElement.style.setProperty('--on-primary-container', `hsl(${col.h},${Math.round(col.s*.7)}%,${Math.round(Math.min(92,col.l+22))}%)`);
-  const fb=$('#fullBg'); if(fb) fb.style.background=`radial-gradient(circle at 50% 25%,hsl(${col.h},${col.s}%,${col.l}%),#2b1854 70%)`;
+  const fb=$('#fullBg'); if(fb) fb.style.background=`radial-gradient(circle at 50% 25%,hsl(${col.h},${col.s}%,${col.l}%),#000 72%)`;
 }
 function applyAccentPreset(hex) {
   document.documentElement.style.setProperty('--primary', hex);
   document.documentElement.style.setProperty('--primary-container', '#4f378b');
-  document.documentElement.style.setProperty('--on-primary', '#381e72');
+  document.documentElement.style.setProperty('--on-primary', '#2b1558');
   document.documentElement.style.setProperty('--on-primary-container', '#eaddff');
-  const fb=$('#fullBg'); if(fb) fb.style.background=`radial-gradient(circle at 50% 25%,${hex},#2b1854 70%)`;
+  const fb=$('#fullBg'); if(fb) fb.style.background=`radial-gradient(circle at 50% 25%,${hex},#000 72%)`;
 }
 
 let db;
@@ -228,10 +228,10 @@ const openDB = () => new Promise((res, rej) => {
 });
 const dbMetaAll = () => new Promise(r => { if (!db) return r([]); try { const q = db.transaction('meta','readonly').objectStore('meta').getAll(); q.onsuccess = () => r(q.result||[]); q.onerror = () => r([]); } catch { r([]); } });
 const dbMetaPut = (m) => new Promise((res, rej) => { if (!db) return res(); try { const q = db.transaction('meta','readwrite').objectStore('meta').put(m); q.onsuccess = () => res(); q.onerror = () => rej(q.error); } catch (e) { rej(e); } });
-const dbMetaClear = () => new Promise(r => { if (!db) return r(); try { const q = db.transaction('meta','readwrite').objectStore('meta').clear(); q.onsuccess = () => r(); q.onerror = () => r(); } catch { r(); } });
+const dbMetaClear = () => new Promise(r => { if (!db) return r(); try { const q = db.transaction('meta','readwrite').objectStore('meta').clear(); q.onsuccess = () => r(); q.onerror = () => r(); } catch { r([]); } });
 const dbAudioPut = (a) => new Promise((res, rej) => { if (!db) return res(); try { const q = db.transaction('audio','readwrite').objectStore('audio').put(a); q.onsuccess = () => res(); q.onerror = () => rej(q.error); } catch (e) { rej(e); } });
 const dbAudioGet = (id) => new Promise(r => { if (!db) return r(null); try { const q = db.transaction('audio','readonly').objectStore('audio').get(id); q.onsuccess = () => r(q.result||null); q.onerror = () => r(null); } catch { r(null); } });
-const dbAudioClear = () => new Promise(r => { if (!db) return r(); try { const q = db.transaction('audio','readwrite').objectStore('audio').clear(); q.onsuccess = () => r(); q.onerror = () => r(); } catch { r(); } });
+const dbAudioClear = () => new Promise(r => { if (!db) return r(); try { const q = db.transaction('audio','readwrite').objectStore('audio').clear(); q.onsuccess = () => r(); q.onerror = () => r(); } catch { r([]); } });
 
 let audioCtx, srcA, srcB, srcOnline, gainA, gainB, gainOnline, eqFilters=[], masterGain;
 let audioReady = false, onlineCorsBypass = false;
@@ -410,7 +410,8 @@ async function lyricsOVH(track) {
   }
   return null;
 }
-let lyricsRaf = null, lyricsState = null, lyricsReqToken = 0;
+
+let lyricsRaf = null, lyricsState = null, lyricsReqToken = 0, lyricsScrollY = 0;
 function stopLyricsLoop() { if (lyricsRaf) cancelAnimationFrame(lyricsRaf); lyricsRaf = null; }
 function startLyricsLoop() {
   stopLyricsLoop();
@@ -426,9 +427,9 @@ function startLyricsLoop() {
     for (let i = 0; i < lines.length; i++) { if (lines[i].t <= time) idx = i; else break; }
     const cur = lyricsState.offsets[idx];
     if (cur) {
-      const center = view.clientHeight * 0.42;
-      const y = center - (cur.top + cur.height / 2);
-      el.style.transform = `translate3d(0,${y.toFixed(2)}px,0)`;
+      const targetY = Math.min(0, view.clientHeight * 0.24 - cur.top);
+      lyricsScrollY += (targetY - lyricsScrollY) * 0.14;
+      el.style.transform = `translate3d(0,${lyricsScrollY.toFixed(2)}px,0)`;
       if (idx !== lyricsState.active) {
         lyricsState.active = idx;
         lyricsState.els.forEach((n, i) => n.classList.toggle('active', i === idx));
@@ -441,7 +442,7 @@ function startLyricsLoop() {
 function renderLyrics(msg) {
   const el = $('#lyricsContent'), view = $('#lyricsView');
   if (!el || !view) return;
-  stopLyricsLoop(); lyricsState = null;
+  stopLyricsLoop(); lyricsState = null; lyricsScrollY = 0;
   if (msg === t('lyrics_loading')) {
     el.innerHTML = `<div class="lyric-skel">${Array.from({length:7},()=>'<div class="lyric-skel-line"></div>').join('')}</div>`;
     view.classList.remove('synced'); view.classList.add('unsynced'); return;
@@ -822,6 +823,28 @@ if (seekBar) {
   seekBar.addEventListener('pointerup', () => { state.seeking = false; });
   seekBar.addEventListener('pointercancel', () => { state.seeking = false; });
 }
+
+const volTrack = $('#volTrack');
+function updateVolUI(v) {
+  const p = Math.max(0, Math.min(1, v));
+  if ($('#volFill')) $('#volFill').style.width = (p * 100) + '%';
+  if ($('#volThumb')) $('#volThumb').style.left = (p * 100) + '%';
+}
+if (volTrack) {
+  const setVol = (e) => {
+    const r = volTrack.getBoundingClientRect();
+    const p = Math.max(0, Math.min(1, ((e.clientX ?? 0) - r.left) / r.width));
+    if (audioReady && masterGain) masterGain.gain.value = p;
+    [audioA, audioB, onlineAudio].forEach(a => { a.volume = p; });
+    updateVolUI(p);
+  };
+  let dragging = false;
+  volTrack.addEventListener('pointerdown', e => { dragging = true; volTrack.setPointerCapture(e.pointerId); setVol(e); });
+  volTrack.addEventListener('pointermove', e => { if (dragging) setVol(e); });
+  volTrack.addEventListener('pointerup', () => { dragging = false; });
+  volTrack.addEventListener('pointercancel', () => { dragging = false; });
+}
+
 function sanitizeMeta(tr) {
   const m = { ...tr };
   delete m.blob; delete m.data; delete m._duration;
@@ -994,24 +1017,18 @@ async function loadRemoteLibrary(url) {
 function applySettings() {
   const s = state.settings, root = document.documentElement.style;
   if (s.theme === 'light') {
-    root.setProperty('--bg','#f6f1ff'); root.setProperty('--surface','#fbf8ff'); root.setProperty('--surface-1','rgba(239,231,255,.78)');
-    root.setProperty('--surface-2','rgba(229,218,252,.78)'); root.setProperty('--surface-3','rgba(217,202,248,.82)'); root.setProperty('--surface-4','rgba(202,182,243,.85)');
-    root.setProperty('--on-surface','#1e172c'); root.setProperty('--on-surface-var','#564b6d'); root.setProperty('--outline','rgba(104,78,158,.24)');
-  } else if (s.theme === 'amoled') {
-    root.setProperty('--bg','#05030a'); root.setProperty('--surface','#0b0714'); root.setProperty('--surface-1','rgba(18,12,30,.8)');
-    root.setProperty('--surface-2','rgba(26,18,44,.78)'); root.setProperty('--surface-3','rgba(38,26,64,.76)'); root.setProperty('--surface-4','rgba(54,38,88,.76)');
-    root.setProperty('--on-surface','#f5efff'); root.setProperty('--on-surface-var','#b5a7d1'); root.setProperty('--outline','rgba(196,178,238,.22)');
+    root.setProperty('--bg','#f6f1ff'); root.setProperty('--surface','#fbf8ff'); root.setProperty('--surface-1','rgba(239,231,255,.88)');
+    root.setProperty('--surface-2','rgba(229,218,252,.88)'); root.setProperty('--surface-3','rgba(217,202,248,.9)'); root.setProperty('--surface-4','rgba(202,182,243,.92)');
+    root.setProperty('--on-surface','#1e172c'); root.setProperty('--on-surface-var','#564b6d');
   } else {
-    root.setProperty('--bg','#120f1a'); root.setProperty('--surface','#181422'); root.setProperty('--surface-1','rgba(36,30,52,.72)');
-    root.setProperty('--surface-2','rgba(49,40,70,.68)'); root.setProperty('--surface-3','rgba(66,54,94,.66)'); root.setProperty('--surface-4','rgba(92,76,128,.64)');
-    root.setProperty('--on-surface','#efeaf7'); root.setProperty('--on-surface-var','#cbc2db'); root.setProperty('--outline','rgba(196,178,238,.24)');
+    root.setProperty('--bg','#000'); root.setProperty('--surface','#000'); root.setProperty('--surface-1','#14121a');
+    root.setProperty('--surface-2','#1c1826'); root.setProperty('--surface-3','#262033'); root.setProperty('--surface-4','#322a42');
+    root.setProperty('--on-surface','#fff'); root.setProperty('--on-surface-var','#a89ec0');
   }
   if (s.accentMode === 'preset') applyAccentPreset(s.accentColor);
   document.body.dataset.bg = s.bgStyle;
   document.body.dataset.btnShape = s.buttonShape;
   document.body.dataset.align = s.trackAlign;
-  document.body.dataset.lyricColor = s.activeLyric;
-  document.body.dataset.scrubThumb = s.scrubThumb;
   document.body.dataset.miniShape = s.miniShape === 'flat' ? 'full' : s.miniShape;
   document.body.dataset.libView = s.libView;
   root.setProperty('--card-r', s.cardRounding + 'px');
@@ -1064,7 +1081,7 @@ function renderSettings() {
   const s = state.settings, el = $('#settingsContent'); if (!el) return;
   el.innerHTML = `
     <div class="settings-group"><div class="group-title">${esc(t('settings_appearance'))}</div><div class="card">
-      <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_theme'))}</div></div>${segHtml('segTheme',[['dark','dark'],['light','light'],['amoled','amoled']],s.theme)}</div>
+      <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_theme'))}</div></div>${segHtml('segTheme',[['dark','dark'],['light','light']],s.theme)}</div>
       <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_bg'))}</div></div>${segHtml('segBg',[['black','black'],['charcoal','charcoal'],['tint','tint'],['outline','outline']],s.bgStyle)}</div>
       <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_card_rounding'))}</div><div class="setting-sub">${s.cardRounding} px</div></div><input type="range" min="0" max="32" step="2" value="${s.cardRounding}" id="setCardRound" class="range"></div>
       <div class="setting-row"><div class="setting-text"><div class="setting-label">${esc(t('settings_accent'))}</div></div>${segHtml('segAccent',[['auto','auto'],['preset','preset']],s.accentMode)}</div>
@@ -1149,10 +1166,12 @@ function openFullPlayer() { $('#fullPlayer')?.classList.add('open'); }
 function closeFullPlayer() {
   const fp = $('#fullPlayer'); if (!fp) return;
   fp.classList.remove('open'); fp.classList.remove('lyrics-on');
+  $('#lyricsToggle')?.classList.remove('on');
+  $('#lyricsBottomBtn')?.classList.remove('on');
   state.lyricsOn = false; stopLyricsLoop();
 }
 let swipeY = 0;
-$('#fullPlayer')?.addEventListener('pointerdown', e => { if (e.target.closest('.full-top,.controls,.seek,.lyrics')) return; swipeY = e.clientY; });
+$('#fullPlayer')?.addEventListener('pointerdown', e => { if (e.target.closest('.full-top,.controls,.seek,.lyrics,.vol-track,.bottom-row')) return; swipeY = e.clientY; });
 $('#fullPlayer')?.addEventListener('pointerup', e => { if (swipeY && e.clientY - swipeY > 110) closeFullPlayer(); swipeY = 0; });
 
 function openSheet(id) { $(id)?.classList.remove('hidden'); $('#sheetBackdrop')?.classList.remove('hidden'); setTimeout(()=>$(id)?.classList.add('open'),10); }
@@ -1172,6 +1191,15 @@ function renderEQ() {
   bindPressables();
 }
 
+function toggleLyrics() {
+  state.lyricsOn = !state.lyricsOn;
+  $('#fullPlayer')?.classList.toggle('lyrics-on', state.lyricsOn);
+  $('#lyricsToggle')?.classList.toggle('on', state.lyricsOn);
+  $('#lyricsBottomBtn')?.classList.toggle('on', state.lyricsOn);
+  if (state.lyricsOn && state.index >= 0) loadLyrics(state.queue[state.index]);
+  else stopLyricsLoop();
+}
+
 $('#homeSettingsBtn')?.addEventListener('click', () => showPage('settings'));
 $('#settingsBack')?.addEventListener('click', () => showPage('home'));
 $('#libViewBtn')?.addEventListener('click', () => {
@@ -1183,6 +1211,7 @@ $('#searchGo')?.addEventListener('click', doSearch);
 $('#searchInput')?.addEventListener('keydown', e => { if (e.key==='Enter'){ e.preventDefault(); doSearch(); } });
 $('#shuffleAllBtn')?.addEventListener('click', () => { if (!state.library.length) return; state.queue = state.library.slice(); state.shuffle = true; playIndex(Math.floor(Math.random()*state.library.length)); });
 $('#homeEqBtn')?.addEventListener('click', () => { renderEQ(); openSheet('#eqSheet'); });
+$('#eqSheetBtn')?.addEventListener('click', () => { renderEQ(); openSheet('#eqSheet'); });
 $('#sleepTimerBtn')?.addEventListener('click', () => {
   const opts = [['off',t('sleep_off'),0],['15',t('sleep_15'),9e5],['30',t('sleep_30'),18e5],['45',t('sleep_45'),27e5],['60',t('sleep_60'),36e5],['end',t('sleep_end'),0]];
   $('#sleepBody').innerHTML = `<div class="sleep-grid">${opts.map(([v,l])=>`<button class="sleep-btn pressable ${state.sleep.mode===v?'on':''}" data-s="${v}">${esc(l)}</button>`).join('')}</div>`;
@@ -1202,8 +1231,9 @@ $('#nextBtn')?.addEventListener('click', () => nextTrack(false));
 $('#prevBtn')?.addEventListener('click', prevTrack);
 $('#shuffleBtn')?.addEventListener('click', e => { state.shuffle = !state.shuffle; e.currentTarget.classList.toggle('on', state.shuffle); });
 $('#repeatBtn')?.addEventListener('click', () => { state.repeat = (state.repeat+1)%3; updateRepeatUI(); });
-$('#lyricsToggle')?.addEventListener('click', e => { state.lyricsOn = !state.lyricsOn; $('#fullPlayer')?.classList.toggle('lyrics-on', state.lyricsOn); e.currentTarget.classList.toggle('on', state.lyricsOn); if (state.lyricsOn && state.index>=0) loadLyrics(state.queue[state.index]); else stopLyricsLoop(); });
-$('#closeLyrics')?.addEventListener('click', () => { state.lyricsOn = false; $('#fullPlayer')?.classList.remove('lyrics-on'); $('#lyricsToggle')?.classList.remove('on'); stopLyricsLoop(); });
+$('#lyricsToggle')?.addEventListener('click', toggleLyrics);
+$('#lyricsBottomBtn')?.addEventListener('click', toggleLyrics);
+$('#closeLyrics')?.addEventListener('click', () => { if (state.lyricsOn) toggleLyrics(); });
 $('#playerMoreBtn')?.addEventListener('click', () => {
   const s = state.settings;
   $('#playerMenuBody').innerHTML = `
